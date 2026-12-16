@@ -36,15 +36,17 @@ public:
      *       放进 FreeRTOS 队列按值传递，接收方不需要关心生命周期。
      */
     constexpr Uart(UART_HandleTypeDef* huart, osMessageQueueId_t rx_queue)
-    :huart_(huart),
-    rx_queue_(rx_queue)
+        : huart_(huart),
+          rx_queue_(rx_queue)
     {
     }
+
     struct Frame
     {
-        uint8_t lenth;
+        uint8_t length;
         uint8_t data[kUartFrameBytes];
     };
+
     void Init();
 
     /**
@@ -53,6 +55,21 @@ public:
      * @param size 字节数
      */
     void Send(const uint8_t* data, uint16_t size);
+
+    /**
+     * @brief 阻塞发送一段字节，调试日志用。
+     * @param data 待发送数据
+     * @param size 字节数
+     * @param timeout_ms 超时时间
+     */
+    void SendBlocking(const uint8_t* data, uint16_t size, uint32_t timeout_ms);
+
+    /**
+     * @brief 从接收队列取一帧，不等待。
+     * @param frame 取出的帧
+     * @return 取到帧返回 true，队列空返回 false
+     */
+    bool Receive(Frame& frame);
 
     /**
      * @brief 收到一帧时的处理，由中断回调分发进来。

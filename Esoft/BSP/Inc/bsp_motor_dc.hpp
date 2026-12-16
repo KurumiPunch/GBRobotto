@@ -1,11 +1,3 @@
-//
-// Created by Administrator on 2026/12/9.
-//
-//
-// 直流电机驱动（板级支持）。
-// 引脚绑定与实例都在 .cpp 内部，对外只暴露类型和实例。
-//
-
 #ifndef __BSP_MOTOR_DC_HPP
 #define __BSP_MOTOR_DC_HPP
 
@@ -17,8 +9,8 @@ constexpr int32_t kMotorDcSpeedMax = 1000;
 class MotorDc
 {
 public:
-    constexpr MotorDc(TIM_HandleTypeDef* htim, uint32_t channel,
-                      GPIO_TypeDef* port, uint16_t fwd_pin, uint16_t rev_pin)
+    constexpr MotorDc(TIM_HandleTypeDef* htim, uint32_t channel, GPIO_TypeDef* port,
+                      uint16_t fwd_pin, uint16_t rev_pin)
         : htim_(htim),
           channel_(channel),
           port_(port),
@@ -35,13 +27,10 @@ public:
 
 private:
     TIM_HandleTypeDef* htim_;
-    uint32_t           channel_;
-    GPIO_TypeDef*      port_;
-    uint16_t           fwd_pin_;
-    uint16_t           rev_pin_;
+    uint32_t channel_;
+    GPIO_TypeDef* port_;
+    uint16_t fwd_pin_;
+    uint16_t rev_pin_;
 };
 
-/* 本板直流电机实例 */
-extern MotorDc g_motor_dc;
-
-#endif // __BSP_MOTOR_DC_HPP
+#endif  // __BSP_MOTOR_DC_HPP

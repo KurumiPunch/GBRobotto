@@ -1,108 +1,123 @@
 /**
  * @file    app_main.cpp
- * @brief   业务入口。N2 只把上位机口跑通，后面的模块依次挂进来。
+ * @brief   业务入口：组合根与中期演示逻辑。
  */
 
 #include "app_main.h"
 
-#include "board.hpp"
-#include "tool_log.hpp"
-#include "vofa_plot.hpp"
-
-#include <cmath>
-#include <cstring>
-
 #include "cmsis_os.h"
 
-/** 一行命令最多多少字节，超了就整行丢掉。 */
-constexpr uint8_t kLineBytes = 24U;
+#include "board.hpp"
+#include "ibus_decoder.hpp"
+#include "tool_log.hpp"
 
-/** 波形演示的周期，10 拍发一帧，对上 100 Hz。 */
-constexpr uint32_t kWavePeriod = 10U;
-
-static char s_line[kLineBytes];
-static uint8_t s_line_len = 0U;
-static bool s_wave = false;
-static uint32_t s_loop = 0U;
-
-/**
- * @brief 从串口读到一行完整的命令就返回 true。
- * @note 行尾收到 \r 或 \n 都算结束，同时支持两种换行。
- */
-static bool PollLine(void)
+namespace
 {
-    uint8_t ch;
-
-    while (g_debug_uart.Read(&ch, 1U) == 1U)
+class App
+{
+public:
+    App()
+        : board_(),
+          logger_(board_.CmdUart()),
+          ibus_()
     {
-        if ((ch == '\r') || (ch == '\n'))
+    }
+
+    void Init()
+    {
+        board_.Init();
+        logger_.Printf("\r\nRobotmini USART1 debug ready\r\n");
+        logger_.Printf("iBUS on USART3 PB11 @115200\r\n");
+    }
+
+    void Loop()
+    {
+        HandleCommandUart();
+        HandleIbusUart();
+
+        const uint32_t now = osKernelGetTickCount();
+        if (now - last_heartbeat_tick_ >= 1000U)
         {
-            s_line[s_line_len] = '\0';
+            last_heartbeat_tick_ = now;
+            logger_.Printf("heartbeat: tick=%lu\r\n", static_cast<unsigned long>(now));
+        }
+        if (ibus_.FrameCount() > 0U && (now - last_ibus_print_tick_ >= 200U))
+        {
+            last_ibus_print_tick_ = now;
+            PrintIbusChannels();
+        }
 
-            const bool complete = (s_line_len > 0U);
-            s_line_len = 0U;
+        osDelay(1);
+    }
 
-            if (complete)
+private:
+    void HandleCommandUart()
+    {
+        Uart::Frame frame{};
+        while (board_.CmdUart().Receive(frame))
+        {
+            uint16_t len = frame.length;
+            while (len > 0U && (frame.data[len - 1U] == '\r' || frame.data[len - 1U] == '\n'))
             {
-                return true;
+                --len;
             }
 
-            continue;
-        }
-
-        if (s_line_len < (kLineBytes - 1U))
-        {
-            s_line[s_line_len] = static_cast<char>(ch);
-            s_line_len++;
-        }
-        else
-        {
-            s_line_len = 0U; /* 半行废数据，整行扔了免得拼出错命令 */
+            char text[kUartFrameBytes + 1U] = {};
+            for (uint16_t i = 0U; i < len; ++i)
+            {
+                text[i] = static_cast<char>(frame.data[i]);
+            }
+            logger_.Printf("RX[%u]: %s\r\n", static_cast<unsigned>(len), text);
         }
     }
 
-    return false;
+    void HandleIbusUart()
+    {
+        Uart::Frame frame{};
+        while (board_.IbusUart().Receive(frame))
+        {
+            if (ibus_.Feed(frame.data, frame.length))
+            {
+                last_ibus_rx_tick_ = osKernelGetTickCount();
+            }
+        }
+    }
+
+    void PrintIbusChannels()
+    {
+        logger_.Printf(
+            "iBUS #%lu: %u %u %u %u %u %u %u %u %u %u %u %u %u %u\r\n",
+            static_cast<unsigned long>(ibus_.FrameCount()), static_cast<unsigned>(ibus_.Channel(0)),
+            static_cast<unsigned>(ibus_.Channel(1)), static_cast<unsigned>(ibus_.Channel(2)),
+            static_cast<unsigned>(ibus_.Channel(3)), static_cast<unsigned>(ibus_.Channel(4)),
+            static_cast<unsigned>(ibus_.Channel(5)), static_cast<unsigned>(ibus_.Channel(6)),
+            static_cast<unsigned>(ibus_.Channel(7)), static_cast<unsigned>(ibus_.Channel(8)),
+            static_cast<unsigned>(ibus_.Channel(9)), static_cast<unsigned>(ibus_.Channel(10)),
+            static_cast<unsigned>(ibus_.Channel(11)), static_cast<unsigned>(ibus_.Channel(12)),
+            static_cast<unsigned>(ibus_.Channel(13)));
+    }
+
+    Board board_;
+    Logger logger_;
+    IbusDecoder ibus_;
+    uint32_t last_heartbeat_tick_ = 0U;
+    uint32_t last_ibus_print_tick_ = 0U;
+    uint32_t last_ibus_rx_tick_ = 0U;
+};
+
+App& GetApp()
+{
+    static App app;
+    return app;
 }
+}  // namespace
 
 void AppInit(void)
 {
-    Board_Init();
-    Log_Bind(&g_debug_uart);
-    Log_Printf("boot ok\r\n");
+    GetApp().Init();
 }
 
 void AppLoop(void)
 {
-    if (PollLine())
-    {
-        if (std::strcmp(s_line, "PING") == 0)
-        {
-            Log_Printf("PONG\r\n");
-        }
-        else if (std::strcmp(s_line, "MODE text") == 0)
-        {
-            s_wave = false;
-            Log_Printf("TEXT\r\n");
-        }
-        else if (std::strcmp(s_line, "MODE wave") == 0)
-        {
-            s_wave = true;
-        }
-        else
-        {
-            Log_Printf("ERR %s\r\n", s_line);
-        }
-    }
-
-    /* 波形模式：给 VOFA+ 喂三路，t / sin / cos，先证明这条链路是通的 */
-    if (s_wave && ((s_loop % kWavePeriod) == 0U))
-    {
-        const float t = static_cast<float>(s_loop) * 0.001f;
-        const float ch[3] = {t, std::sin(t * 6.28318f), std::cos(t * 6.28318f)};
-
-        Vofa_SendFloats(g_debug_uart, ch, 3U);
-    }
-
-    s_loop++;
-    osDelay(1);
+    GetApp().Loop();
 }

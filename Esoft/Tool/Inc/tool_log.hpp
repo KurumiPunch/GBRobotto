@@ -1,23 +1,28 @@
-/**
- * @file    tool_log.hpp
- * @brief   调试口上的文本输出。整个删掉不影响任何业务逻辑。
- */
-
 #ifndef __TOOL_LOG_HPP
 #define __TOOL_LOG_HPP
 
-#include "bsp_uart.hpp"
+#include "bsp_uart_rtos.hpp"
 
 /**
- * @brief 指定文本输出走哪一路串口。
- * @note 不绑就什么都不输出，不会崩。
+ * @brief 调试口文本输出。
+ * @note 输出目标在构造时显式注入，不在内部引用任何全局串口。
  */
-void Log_Bind(Uart* uart);
+class Logger
+{
+public:
+    explicit Logger(Uart& uart)
+        : uart_(uart)
+    {
+    }
 
-/**
- * @brief 格式化输出，一行不超过 kUartTxBytes。
- * @note 串口正忙时这一句丢掉。日志丢一句无所谓，堵住控制环才是事故。
- */
-void Log_Printf(const char* fmt, ...);
+    /**
+     * @brief 格式化并阻塞发送一行调试文本。
+     * @warning 会阻塞到 UART 发送完成，不能在中断里调用。
+     */
+    void Printf(const char* fmt, ...);
 
-#endif // __TOOL_LOG_HPP
+private:
+    Uart& uart_;
+};
+
+#endif  // __TOOL_LOG_HPP
