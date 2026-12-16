@@ -3,12 +3,21 @@
 
 #include "tim.h"
 
-/* speed 的量程：-kMotorDcSpeedMax .. +kMotorDcSpeedMax */
+/**
+ * @file    bsp_motor_dc.hpp
+ * @brief   直流电机：1 路 PWM + 2 路方向脚（TB6612 单通道）。
+ */
+
+/* 速度输入范围：-1000 .. +1000 */
 constexpr int32_t kMotorDcSpeedMax = 1000;
 
 class MotorDc
 {
 public:
+    /**
+     * @brief 构造电机对象，只保存句柄和引脚。
+     * @note 改变：保存定时器、通道和方向引脚，不启动 PWM。
+     */
     constexpr MotorDc(TIM_HandleTypeDef* htim, uint32_t channel, GPIO_TypeDef* port,
                       uint16_t fwd_pin, uint16_t rev_pin)
         : htim_(htim),
@@ -19,10 +28,16 @@ public:
     {
     }
 
-    /* 启动 PWM 通道并置为停止。必须先于任何 SetSpeed 调用 */
+    /**
+     * @brief 启动 PWM 通道并初始化为停止。
+     * @note 改变：启动 TIM PWM，方向脚置低，比较值清零。
+     */
     void Init(void);
 
-    /* speed > 0 正转，< 0 反转，== 0 停止（coast） */
+    /**
+     * @brief 写入速度指令。
+     * @note 改变：限幅 ±1000，更新方向脚，并把幅值换算为 PWM 比较值写入。
+     */
     void SetSpeed(int32_t speed);
 
 private:

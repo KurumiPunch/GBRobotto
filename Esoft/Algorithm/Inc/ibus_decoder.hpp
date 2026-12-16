@@ -1,9 +1,6 @@
 /**
  * @file    ibus_decoder.hpp
- * @brief   iBus 遥控协议解码（纯逻辑，不依赖硬件，可在 PC 上单独测试）。
- *
- * 32 字节一帧：0x20 0x40 + 14 个 16 位小端通道 + 两字节校验和。
- * 它只负责“字节流 → 通道值”，不知道这些字节来自哪个串口。
+ * @brief   iBus 遥控协议解码（32 字节帧，纯逻辑）。
  */
 
 #ifndef __IBUS_DECODER_HPP
@@ -18,26 +15,28 @@ public:
     static constexpr uint8_t kFrameBytes = 32U;
 
     /**
-     * @brief 喂入一段刚收到的字节，按 iBus 帧头/校验和切出有效帧。
-     * @param data 数据起始地址
-     * @param size 字节数
-     * @return 本次至少解析出一帧有效数据时返回 true
-     * @note 按字节累积，一帧被拆成多段送进来也能拼回来。
+     * @brief 喂入一段字节，按帧头与校验和解析有效帧。
+     * @note 改变：更新 buffer_ 与 index_；解析到有效帧时更新 channels_、frame_count_ 并返回 true。
      */
     bool Feed(const uint8_t* data, uint16_t size);
 
     /**
-     * @brief 取最近一次有效帧的通道值，典型范围 1000~2000。
-     * @param index 通道号 0~13
+     * @brief 读取最近一次有效帧的通道值。
+     * @note 无，只读返回。
      */
     uint16_t Channel(uint8_t index) const { return channels_[index]; }
 
     /**
-     * @brief 已解析的有效帧数，可用来判断遥控链路是否在刷新。
+     * @brief 返回已解析的有效帧数。
+     * @note 无，只读返回。
      */
     uint32_t FrameCount() const { return frame_count_; }
 
 private:
+    /**
+     * @brief 校验并提取缓冲区中的一帧数据。
+     * @note 改变：校验通过时更新 channels_、frame_count_ 并返回 true；失败时不更新并返回 false。
+     */
     bool ParseFrame();
 
     uint8_t buffer_[kFrameBytes] = {};

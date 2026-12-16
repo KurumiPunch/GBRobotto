@@ -7,13 +7,7 @@
 
 /**
  * @brief 把值限制在 ±limit 内。
- *
- * 写成函数是因为「对称限幅」在积分、输出、增量输出三处各出现一次，
- * 展开成两行比较会把它夹在算式中间，读不出这是个限幅。
- *
- * @param value 待限幅的值
- * @param limit 正的上限，下限自动取 -limit
- * @return 限幅后的值
+ * @note 改变：无，只返回限幅结果。
  */
 static float ClampSymmetric(float value, float limit)
 {
@@ -22,13 +16,7 @@ static float ClampSymmetric(float value, float limit)
 
 /**
  * @brief 构造并设定全部参数，历史状态清零。
- *
- * @param kp             比例增益
- * @param ki             积分增益，1/s
- * @param kd             微分增益，s
- * @param output_limit   输出绝对值上限
- * @param integral_limit 积分项绝对值上限
- * @param mode           计算方式
+ * @note 改变：保存增益、限幅和模式，历史状态清零。
  */
 PID::PID(float kp, float ki, float kd, float output_limit, float integral_limit, Mode mode)
     : kp_(kp),
@@ -46,6 +34,7 @@ PID::PID(float kp, float ki, float kd, float output_limit, float integral_limit,
 
 /**
  * @brief 清空全部历史状态。
+ * @note 改变：integral_、output_prev_、error_prev1_、error_prev2_ 清零。
  */
 void PID::Reset(void)
 {
@@ -56,11 +45,8 @@ void PID::Reset(void)
 }
 
 /**
- * @brief 运行时改增益。
- *
- * @param kp 比例增益
- * @param ki 积分增益
- * @param kd 微分增益
+ * @brief 运行时修改增益。
+ * @note 改变：更新 kp_/ki_/kd_，不清历史状态。
  */
 void PID::SetParams(float kp, float ki, float kd)
 {
@@ -70,9 +56,8 @@ void PID::SetParams(float kp, float ki, float kd)
 }
 
 /**
- * @brief 切换计算方式，方式真的变了才清历史。
- *
- * @param mode 目标方式
+ * @brief 切换计算方式，方式变化时清空历史。
+ * @note 改变：模式变化时更新 mode_ 并调用 Reset；模式相同时不变。
  */
 void PID::SetMode(Mode mode)
 {
@@ -84,28 +69,20 @@ void PID::SetMode(Mode mode)
 }
 
 /**
- * @brief 推进一拍，按当前方式分派。
- *
- * @param target  目标值
- * @param current 当前值
- * @param dt_s    拍间隔，秒
- * @return 限幅后的控制量
+ * @brief 推进一拍并返回控制量。
+ * @note 改变：按当前模式更新内部历史状态，返回限幅后的控制量。
  */
 float PID::Calculate(float target, float current, float dt_s)
 {
     const float error = target - current;
 
-    return (mode_ == Mode::Incremental) ? CalculateIncremental(error, dt_s) : CalculatePositional(error, dt_s);
+    return (mode_ == Mode::Incremental) ? CalculateIncremental(error, dt_s)
+                                        : CalculatePositional(error, dt_s);
 }
 
 /**
- * @brief 位置式：输出的是控制量的绝对值。
- *
- * 积分先累加再限幅，防止长时间饱和后「回不来」。
- *
- * @param error 本拍误差
- * @param dt_s  拍间隔，秒
- * @return 限幅后的控制量
+ * @brief 位置式计算，输出控制量绝对值。
+ * @note 改变：更新 integral_、error_prev1_，返回限幅后的输出。
  */
 float PID::CalculatePositional(float error, float dt_s)
 {
@@ -122,17 +99,8 @@ float PID::CalculatePositional(float error, float dt_s)
 }
 
 /**
- * @brief 增量式：输出的是累加后的 u[k]。
- *
- * Δu = Kp*(e - e1) + Ki*e*dt + Kd*(e - 2*e1 + e2)/dt
- * u[k] = u[k-1] + Δu
- *
- * 没有显式积分项，抗饱和完全依靠 output_prev_ 的钳位：
- * 输出到边界后继续同向累加会被丢掉，反向时立刻生效。
- *
- * @param error 本拍误差
- * @param dt_s  拍间隔，秒
- * @return 限幅后的控制量
+ * @brief 增量式计算，返回累加后的输出。
+ * @note 改变：更新 output_prev_、error_prev2_、error_prev1_，返回限幅后的输出。
  */
 float PID::CalculateIncremental(float error, float dt_s)
 {

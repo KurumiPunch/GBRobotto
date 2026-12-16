@@ -13,6 +13,10 @@ constexpr uint8_t kChecksumOffset = 30U;
 constexpr uint16_t kChecksumInit = 0xFFFFU;
 }  // namespace
 
+/**
+ * @brief 喂入一段字节，按帧头与校验和解析有效帧。
+ * @note 改变：更新 buffer_/index_；有效帧更新 channels_ 与 frame_count_，并返回是否至少解析出一帧。
+ */
 bool IbusDecoder::Feed(const uint8_t* data, uint16_t size)
 {
     bool parsed = false;
@@ -55,6 +59,10 @@ bool IbusDecoder::Feed(const uint8_t* data, uint16_t size)
     return parsed;
 }
 
+/**
+ * @brief 校验并提取缓冲区中的一帧数据。
+ * @note 改变：校验通过时更新 channels_、frame_count_ 并返回 true；失败时不更新。
+ */
 bool IbusDecoder::ParseFrame()
 {
     uint16_t sum = kChecksumInit;

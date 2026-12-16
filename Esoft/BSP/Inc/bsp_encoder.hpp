@@ -8,36 +8,44 @@
 
 #include "stm32f4xx_hal.h"
 
-/**
- * @brief 一路增量式编码器。
- *
- * 只输出转速，不维护累计位置；需要位置时由上层自己累加。
- */
+/** @brief 一路增量式编码器，输出转速。 */
 class Encoder
 {
 public:
     /**
-     * @param htim           工作在 Encoder Mode 的定时器
-     * @param counts_per_rev 一圈的计数 = 线数 × 4 × 减速比（必须实测标定）
-     * @param lpf_alpha      一阶低通系数，越大越跟手、越小越平滑，取值 0~1
+     * @brief 构造编码器对象。
+     * @note 改变：保存定时器和标定参数，不启动编码器。
      */
     Encoder(TIM_HandleTypeDef* htim, float counts_per_rev, float lpf_alpha);
 
-    /** @brief 启动编码器定时器，计数从 0 开始。 */
+    /**
+     * @brief 启动编码器定时器并清零计数。
+     * @note 改变：启动 TIM 编码器模式，CNT 清零。
+     */
     void Init(void);
 
     /**
-     * @brief 采样本周期并更新转速。
-     * @param dt_s 距上一次采样的秒数，必须大于 0
+     * @brief 采样本周期计数并更新转速。
+     * @note 改变：读取并清零 CNT，累加 total_，更新 rpm_。
      */
     void Update(float dt_s);
 
-    /** @brief 回读滤波后的转速，rev/min（输出轴，已含 counts_per_rev 里的减速比）。 */
+    /**
+     * @brief 读取滤波后的转速，单位 rpm。
+     * @note 无，只读返回。
+     */
     float GetRpm(void) const { return rpm_; }
 
+    /**
+     * @brief 读取累计圈数。
+     * @note 无，只读返回。
+     */
     float GetTotalRevs(void) const { return static_cast<float>(total_) / counts_per_rev_; }
 
-    /** @brief 清掉滤波状态并把计数器归零，用于重新标定或换向调试。 */
+    /**
+     * @brief 清掉滤波状态并把计数器归零。
+     * @note 改变：rpm_ 清零、CNT 清零；total_ 保持不变。
+     */
     void Reset(void);
 
 private:
@@ -48,4 +56,4 @@ private:
     int32_t total_ = 0;
 };
 
-#endif // __BSP_ENCODER_HPP
+#endif  // __BSP_ENCODER_HPP

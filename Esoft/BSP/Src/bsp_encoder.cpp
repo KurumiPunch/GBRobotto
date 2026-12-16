@@ -7,10 +7,7 @@
 
 /**
  * @brief 构造，只保存参数。
- *
- * @param htim           工作在 Encoder Mode 的定时器
- * @param counts_per_rev 一圈的计数
- * @param lpf_alpha      一阶低通系数
+ * @note 改变：保存定时器和标定参数，不启动编码器。
  */
 Encoder::Encoder(TIM_HandleTypeDef* htim, float counts_per_rev, float lpf_alpha)
     : htim_(htim),
@@ -21,8 +18,7 @@ Encoder::Encoder(TIM_HandleTypeDef* htim, float counts_per_rev, float lpf_alpha)
 
 /**
  * @brief 启动编码器定时器并清零计数。
- *
- * 编码器模式下 CH1/CH2 都是输入，所以两个通道一起启动。
+ * @note 改变：启动编码器定时器，CNT 清零。
  */
 void Encoder::Init(void)
 {
@@ -31,12 +27,8 @@ void Encoder::Init(void)
 }
 
 /**
- * @brief 采样本周期并更新转速。
- *
- * 读走本周期计数并立刻清零，差值即本周期增量（16 位回绕由 int16_t 吸收）。
- * 换算公式：counts/s → rpm 是 / counts_per_rev 得到圈数，× 60 得到每分钟。
- *
- * @param dt_s 距上一次采样的秒数
+ * @brief 读取并清零计数，换算本周期转速并做低通。
+ * @note 改变：CNT 清零，total_ 累加本周期计数，rpm_ 更新为低通后的转速。
  */
 void Encoder::Update(float dt_s)
 {
@@ -52,6 +44,7 @@ void Encoder::Update(float dt_s)
 
 /**
  * @brief 清掉滤波状态并把计数器归零。
+ * @note 改变：rpm_ 清零、CNT 清零；total_ 保持不变。
  */
 void Encoder::Reset(void)
 {

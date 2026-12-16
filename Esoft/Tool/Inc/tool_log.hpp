@@ -1,23 +1,29 @@
+/**
+ * @file    tool_log.hpp
+ * @brief   调试文本输出工具：把格式化字符串交给指定 Uart 阻塞发送。
+ */
+
 #ifndef __TOOL_LOG_HPP
 #define __TOOL_LOG_HPP
 
 #include "bsp_uart_rtos.hpp"
 
-/**
- * @brief 调试口文本输出。
- * @note 输出目标在构造时显式注入，不在内部引用任何全局串口。
- */
+/** @brief 调试文本输出。 */
 class Logger
 {
 public:
+    /**
+     * @brief 构造并绑定输出串口。
+     * @note 改变：保存 Uart 引用，不发送数据。
+     */
     explicit Logger(Uart& uart)
         : uart_(uart)
     {
     }
 
     /**
-     * @brief 格式化并阻塞发送一行调试文本。
-     * @warning 会阻塞到 UART 发送完成，不能在中断里调用。
+     * @brief 格式化并阻塞发送调试文本。
+     * @note 改变：写入 uart_ 的发送，栈缓冲最长 159 字节，超长截断。
      */
     void Printf(const char* fmt, ...);
 

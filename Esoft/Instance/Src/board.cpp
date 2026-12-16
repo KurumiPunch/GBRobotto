@@ -1,65 +1,68 @@
+/**
+ * @file    board.cpp
+ * @brief   把 CubeMX 生成的 huart / htim / GPIO 绑定成全局对象并初始化。
+ */
+
 #include "board.hpp"
 
 #include "gpio.h"
 #include "tim.h"
 #include "usart.h"
 
-namespace
-{
-constexpr uint32_t kCmdQueueDepth = 8U;
-constexpr uint32_t kIbusQueueDepth = 8U;
+/* 串口实例表 */
+Uart g_uart{&huart1};
+Uart g_ibus_uart{&huart3};
+Uart* const g_uarts[kUartCount] = {&g_uart, &g_ibus_uart};
 
-osMessageQueueId_t MakeQueue(uint32_t depth)
-{
-    return osMessageQueueNew(depth, sizeof(Uart::Frame), nullptr);
-}
+/* 四路电机 */
+MotorDc g_motor[kMotorCount]{
+    {&htim9, TIM_CHANNEL_1, GPIOD, GPIO_PIN_0, GPIO_PIN_1},
+    {&htim9, TIM_CHANNEL_2, GPIOD, GPIO_PIN_2, GPIO_PIN_3},
+    {&htim10, TIM_CHANNEL_1, GPIOD, GPIO_PIN_4, GPIO_PIN_5},
+    {&htim11, TIM_CHANNEL_1, GPIOD, GPIO_PIN_6, GPIO_PIN_7},
+};
 
-Board* s_board = nullptr;
-}  // namespace
+/* 四路编码器，与 g_motor 一一对应 */
+Encoder g_encoder[kMotorCount]{
+    {&htim2, kEncoderCountsPerRev, kEncoderLpfAlpha},
+    {&htim3, kEncoderCountsPerRev, kEncoderLpfAlpha},
+    {&htim4, kEncoderCountsPerRev, kEncoderLpfAlpha},
+    {&htim8, kEncoderCountsPerRev, kEncoderLpfAlpha},
+};
 
-Board::Board()
-    : cmd_queue_(MakeQueue(kCmdQueueDepth)),
-      ibus_queue_(MakeQueue(kIbusQueueDepth)),
-      cmd_uart_(&huart1, cmd_queue_),
-      ibus_uart_(&huart3, ibus_queue_),
-      motors_{
-          {&htim9, TIM_CHANNEL_1, GPIOD, GPIO_PIN_0, GPIO_PIN_1},
-          {&htim9, TIM_CHANNEL_2, GPIOD, GPIO_PIN_2, GPIO_PIN_3},
-          {&htim10, TIM_CHANNEL_1, GPIOD, GPIO_PIN_4, GPIO_PIN_5},
-          {&htim11, TIM_CHANNEL_1, GPIOD, GPIO_PIN_6, GPIO_PIN_7},
-      },
-      uarts_{&cmd_uart_, &ibus_uart_}
+/**
+ * @brief 启动串口接收、使能电机驱动并初始化 PWM 与编码器。
+ * @note 改变：g_uart/g_ibus_uart 启动 DMA 接收；PE0/PE1 置高；4 路电机 Init；4 路编码器 Init。
+ */
+void Board_Init(osMessageQueueId_t cmd_queue, osMessageQueueId_t ibus_queue)
 {
-    s_board = this;
-}
+    g_uart.Init(cmd_queue);
+    g_ibus_uart.Init(ibus_queue);
 
-void Board::Init()
-{
-    cmd_uart_.Init();
-    ibus_uart_.Init();
     HAL_GPIO_WritePin(GPIOE, GPIO_PIN_0 | GPIO_PIN_1, GPIO_PIN_SET);
-    for (MotorDc& motor : motors_)
+
+    for (MotorDc& motor : g_motor)
     {
         motor.Init();
     }
-}
-
-void Board::OnUartRxEvent(UART_HandleTypeDef* huart, uint16_t size)
-{
-    for (Uart* port : uarts_)
+    for (Encoder& encoder : g_encoder)
     {
-        if (port->Handle() == huart)
-        {
-            port->OnRxEvent(size);
-            return;
-        }
+        encoder.Init();
     }
 }
 
+/**
+ * @brief 串口接收回调，按句柄找到对应 Uart 并分发。
+ * @note 改变：找到匹配的 Uart 后调用其 OnRxEvent（帧入队并重挂 DMA）；未匹配时不改变任何对象。
+ */
 extern "C" void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef* huart, uint16_t Size)
 {
-    if (s_board != nullptr)
+    for (Uart* port : g_uarts)
     {
-        s_board->OnUartRxEvent(huart, Size);
+        if (port->Handle() == huart)
+        {
+            port->OnRxEvent(Size);
+            return;
+        }
     }
 }
