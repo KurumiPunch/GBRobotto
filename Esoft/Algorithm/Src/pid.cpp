@@ -7,6 +7,8 @@
 
 /**
  * @brief 把值限制在 ±limit 内。
+ * @param value 待限幅的数值。
+ * @param limit 对称限幅的绝对值上界。
  * @note 改变：无，只返回限幅结果。
  */
 static float ClampSymmetric(float value, float limit)
@@ -16,6 +18,12 @@ static float ClampSymmetric(float value, float limit)
 
 /**
  * @brief 构造并设定全部参数，历史状态清零。
+ * @param kp 比例增益。
+ * @param ki 积分增益，单位 1/s。
+ * @param kd 微分增益，单位 s。
+ * @param output_limit 输出限幅的绝对值。
+ * @param integral_limit 积分项限幅的绝对值。
+ * @param mode 计算方式，默认位置式。
  * @note 改变：保存增益、限幅和模式，历史状态清零。
  */
 PID::PID(float kp, float ki, float kd, float output_limit, float integral_limit, Mode mode)
@@ -46,6 +54,9 @@ void PID::Reset(void)
 
 /**
  * @brief 运行时修改增益。
+ * @param kp 新的比例增益。
+ * @param ki 新的积分增益，单位 1/s。
+ * @param kd 新的微分增益，单位 s。
  * @note 改变：更新 kp_/ki_/kd_，不清历史状态。
  */
 void PID::SetParams(float kp, float ki, float kd)
@@ -57,6 +68,7 @@ void PID::SetParams(float kp, float ki, float kd)
 
 /**
  * @brief 切换计算方式，方式变化时清空历史。
+ * @param mode 目标计算方式；与当前模式不同时清空历史。
  * @note 改变：模式变化时更新 mode_ 并调用 Reset；模式相同时不变。
  */
 void PID::SetMode(Mode mode)
@@ -70,6 +82,9 @@ void PID::SetMode(Mode mode)
 
 /**
  * @brief 推进一拍并返回控制量。
+ * @param target 目标值。
+ * @param current 当前反馈值。
+ * @param dt_s 距上次计算的时间间隔，单位 s。
  * @note 改变：按当前模式更新内部历史状态，返回限幅后的控制量。
  */
 float PID::Calculate(float target, float current, float dt_s)
@@ -82,6 +97,8 @@ float PID::Calculate(float target, float current, float dt_s)
 
 /**
  * @brief 位置式计算，输出控制量绝对值。
+ * @param error 本次误差（目标值减当前值）。
+ * @param dt_s 距上次计算的时间间隔，单位 s。
  * @note 改变：更新 integral_、error_prev1_，返回限幅后的输出。
  */
 float PID::CalculatePositional(float error, float dt_s)
@@ -100,6 +117,8 @@ float PID::CalculatePositional(float error, float dt_s)
 
 /**
  * @brief 增量式计算，返回累加后的输出。
+ * @param error 本次误差（目标值减当前值）。
+ * @param dt_s 距上次计算的时间间隔，单位 s。
  * @note 改变：更新 output_prev_、error_prev2_、error_prev1_，返回限幅后的输出。
  */
 float PID::CalculateIncremental(float error, float dt_s)

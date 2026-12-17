@@ -7,6 +7,9 @@
 
 /**
  * @brief 构造，只保存参数。
+ * @param htim 编码器模式定时器句柄。
+ * @param counts_per_rev 输出轴转一圈对应的计数值（含倍频与减速比）。
+ * @param lpf_alpha 一阶低通系数，范围 0–1，越大越跟手。
  * @note 改变：保存定时器和标定参数，不启动编码器。
  */
 Encoder::Encoder(TIM_HandleTypeDef* htim, float counts_per_rev, float lpf_alpha)
@@ -28,6 +31,7 @@ void Encoder::Init(void)
 
 /**
  * @brief 读取并清零计数，换算本周期转速并做低通。
+ * @param dt_s 距上次采样的时间间隔，单位 s。
  * @note 改变：CNT 清零，total_ 累加本周期计数，rpm_ 更新为低通后的转速。
  */
 void Encoder::Update(float dt_s)

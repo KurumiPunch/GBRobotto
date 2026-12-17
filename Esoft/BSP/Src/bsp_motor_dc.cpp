@@ -21,6 +21,7 @@ void MotorDc::Init(void)
 
 /**
  * @brief 写入速度指令，正负决定方向，幅值线性映射占空比。
+ * @param speed 速度指令，符号表示方向，绝对值范围 0–1000。
  * @note 改变：限幅 ±1000；设置正转/反转/停止方向脚；写入对应 PWM 比较值。
  */
 void MotorDc::SetSpeed(int32_t speed)

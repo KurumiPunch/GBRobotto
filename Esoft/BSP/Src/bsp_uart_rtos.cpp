@@ -8,6 +8,7 @@
 
 /**
  * @brief 绑定接收队列并启动 DMA 空闲接收。
+ * @param rx_queue 接收帧队列句柄，收到的帧会投递到该队列。
  * @note 改变：rx_queue_ 指向 rx_queue，启动 32 字节 DMA 空闲接收。
  */
 void Uart::Init(osMessageQueueId_t rx_queue)
@@ -18,6 +19,8 @@ void Uart::Init(osMessageQueueId_t rx_queue)
 
 /**
  * @brief 通过 DMA 发送一段字节。
+ * @param data 待发送数据的首地址。
+ * @param size 要发送的字节数。
  * @note 改变：启动一次 DMA 发送。
  */
 void Uart::Send(const uint8_t* data, uint16_t size)
@@ -27,6 +30,9 @@ void Uart::Send(const uint8_t* data, uint16_t size)
 
 /**
  * @brief 阻塞发送一段字节。
+ * @param data 待发送数据的首地址。
+ * @param size 要发送的字节数。
+ * @param timeout_ms 阻塞等待发送完成的最大时间，单位 ms。
  * @note 改变：阻塞发送，直到完成或超时。
  */
 void Uart::SendBlocking(const uint8_t* data, uint16_t size, uint32_t timeout_ms)
@@ -36,6 +42,7 @@ void Uart::SendBlocking(const uint8_t* data, uint16_t size, uint32_t timeout_ms)
 
 /**
  * @brief 从接收队列取一帧。
+ * @param frame 接收帧的输出缓冲区，取到帧时写入。
  * @note 改变：成功时写入 frame 并返回 true，队列为空时返回 false。
  */
 bool Uart::Receive(Frame& frame)
@@ -45,6 +52,7 @@ bool Uart::Receive(Frame& frame)
 
 /**
  * @brief 接收事件处理：忽略半传输，整帧入队并重启接收。
+ * @param size 本次回调收到的字节数，作为帧长度写入队列。
  * @note 改变：忽略 DMA 半传输；有效帧拷贝进队列，并重挂 32 字节 DMA 接收。
  */
 void Uart::OnRxEvent(uint16_t size)

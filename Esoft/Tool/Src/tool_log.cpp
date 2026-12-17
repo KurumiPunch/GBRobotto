@@ -10,6 +10,8 @@
 
 /**
  * @brief 格式化并发送调试文本。
+ * @param fmt printf 风格的格式字符串。
+ * @param ... 按格式字符串填充的可变参数。
  * @note 改变：写入 uart_ 的发送，栈缓冲最长 159 字节，超长截断，阻塞发送超时 1000 ms。
  */
 void Logger::Printf(const char* fmt, ...)

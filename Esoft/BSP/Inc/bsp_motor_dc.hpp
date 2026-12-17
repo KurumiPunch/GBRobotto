@@ -16,6 +16,11 @@ class MotorDc
 public:
     /**
      * @brief 构造电机对象，只保存句柄和引脚。
+     * @param htim PWM 定时器句柄。
+     * @param channel PWM 通道，用于启动和更新比较值。
+     * @param port 方向脚所在 GPIO 端口。
+     * @param fwd_pin 正转方向脚引脚号。
+     * @param rev_pin 反转方向脚引脚号。
      * @note 改变：保存定时器、通道和方向引脚，不启动 PWM。
      */
     constexpr MotorDc(TIM_HandleTypeDef* htim, uint32_t channel, GPIO_TypeDef* port,
@@ -36,6 +41,7 @@ public:
 
     /**
      * @brief 写入速度指令。
+     * @param speed 速度指令，符号表示方向，绝对值范围 0–1000。
      * @note 改变：限幅 ±1000，更新方向脚，并把幅值换算为 PWM 比较值写入。
      */
     void SetSpeed(int32_t speed);

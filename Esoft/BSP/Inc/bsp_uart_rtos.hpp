@@ -20,6 +20,7 @@ class Uart
 public:
     /**
      * @brief 构造串口对象，只保存句柄。
+     * @param huart 底层 UART 句柄，后续收发都通过该外设进行。
      * @note 改变：保存 huart 指针，不启动外设。
      */
     constexpr Uart(UART_HandleTypeDef* huart)
@@ -36,30 +37,38 @@ public:
 
     /**
      * @brief 绑定接收队列并启动 DMA 空闲接收。
+     * @param rx_queue 接收帧队列句柄，收到的帧会投递到该队列。
      * @note 改变：rx_queue_ 指向 rx_queue，并启动 32 字节 DMA 空闲接收。
      */
     void Init(osMessageQueueId_t rx_queue);
 
     /**
      * @brief 通过 DMA 发送一段字节。
+     * @param data 待发送数据的首地址。
+     * @param size 要发送的字节数。
      * @note 改变：启动一次 DMA 发送，不阻塞等待完成。
      */
     void Send(const uint8_t* data, uint16_t size);
 
     /**
      * @brief 阻塞发送一段字节。
+     * @param data 待发送数据的首地址。
+     * @param size 要发送的字节数。
+     * @param timeout_ms 阻塞等待发送完成的最大时间，单位 ms。
      * @note 改变：阻塞发送数据，直到发送完成或超时。
      */
     void SendBlocking(const uint8_t* data, uint16_t size, uint32_t timeout_ms);
 
     /**
      * @brief 从接收队列取一帧。
+     * @param frame 接收帧的输出缓冲区，取到帧时写入。
      * @note 改变：取到帧时写入 frame 并返回 true，队列为空时不修改 frame 并返回 false。
      */
     bool Receive(Frame& frame);
 
     /**
      * @brief 接收事件处理，将整帧放入队列并重启接收。
+     * @param size 本次回调收到的字节数，作为帧长度写入队列。
      * @note 改变：忽略半传输事件；有效帧写入队列并重挂 DMA 接收。
      */
     void OnRxEvent(uint16_t size);

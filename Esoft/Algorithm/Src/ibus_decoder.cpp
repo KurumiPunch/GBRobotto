@@ -15,6 +15,8 @@ constexpr uint16_t kChecksumInit = 0xFFFFU;
 
 /**
  * @brief 喂入一段字节，按帧头与校验和解析有效帧。
+ * @param data 待解析的字节缓冲区首地址。
+ * @param size 缓冲区内的字节数。
  * @note 改变：更新 buffer_/index_；有效帧更新 channels_ 与 frame_count_，并返回是否至少解析出一帧。
  */
 bool IbusDecoder::Feed(const uint8_t* data, uint16_t size)
