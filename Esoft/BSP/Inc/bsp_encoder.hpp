@@ -14,6 +14,9 @@ class Encoder
 public:
     /**
      * @brief 构造编码器对象。
+     * @param htim 编码器模式定时器句柄。
+     * @param counts_per_rev 输出轴转一圈对应的计数值（含倍频与减速比）。
+     * @param lpf_alpha 一阶低通系数，范围 0–1，越大越跟手。
      * @note 改变：保存定时器和标定参数，不启动编码器。
      */
     Encoder(TIM_HandleTypeDef* htim, float counts_per_rev, float lpf_alpha);
@@ -26,6 +29,7 @@ public:
 
     /**
      * @brief 采样本周期计数并更新转速。
+     * @param dt_s 距上次采样的时间间隔，单位 s。
      * @note 改变：读取并清零 CNT，累加 total_，更新 rpm_。
      */
     void Update(float dt_s);

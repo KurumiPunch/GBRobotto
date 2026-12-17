@@ -16,12 +16,15 @@ public:
 
     /**
      * @brief 喂入一段字节，按帧头与校验和解析有效帧。
+     * @param data 待解析的字节缓冲区首地址。
+     * @param size 缓冲区内的字节数。
      * @note 改变：更新 buffer_ 与 index_；解析到有效帧时更新 channels_、frame_count_ 并返回 true。
      */
     bool Feed(const uint8_t* data, uint16_t size);
 
     /**
      * @brief 读取最近一次有效帧的通道值。
+     * @param index 通道下标，范围 0–13。
      * @note 无，只读返回。
      */
     uint16_t Channel(uint8_t index) const { return channels_[index]; }

@@ -14,6 +14,7 @@ class Logger
 public:
     /**
      * @brief 构造并绑定输出串口。
+     * @param uart 调试文本输出使用的串口对象。
      * @note 改变：保存 Uart 引用，不发送数据。
      */
     explicit Logger(Uart& uart)
@@ -23,6 +24,8 @@ public:
 
     /**
      * @brief 格式化并阻塞发送调试文本。
+     * @param fmt printf 风格的格式字符串。
+     * @param ... 按格式字符串填充的可变参数。
      * @note 改变：写入 uart_ 的发送，栈缓冲最长 159 字节，超长截断。
      */
     void Printf(const char* fmt, ...);
