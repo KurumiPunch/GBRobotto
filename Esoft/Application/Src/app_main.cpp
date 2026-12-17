@@ -53,6 +53,10 @@ static float s_servo_target_deg = kServoInitAngleDeg;
 static float s_servo_actual_deg = kServoInitAngleDeg;
 /* 题 3 上一次位置回读和 VOFA 发送时刻，单位 ms */
 static uint32_t s_last_servo_tick = 0U;
+/* 题 5 是否已经收到过有效 iBus 帧 */
+static bool s_remote_has_frame = false;
+/* 题 5 最近一次收到有效 iBus 帧的时刻，单位 ms */
+static uint32_t s_remote_last_rx_tick = 0U;
 
 /**
  * @brief 获取共享的调试日志对象。
@@ -179,6 +183,107 @@ static void HandleServoCommandUart(void)
 }
 
 /**
+ * @brief 把 iBus 通道值归一化到 -1 到 1，中位带死区。
+ * @note 无，只读计算。
+ */
+static float NormalizeRemoteChannel(uint16_t channel)
+{
+    const int32_t mid = static_cast<int32_t>(kRemoteChannelMid);
+    const int32_t half_range = static_cast<int32_t>((kRemoteChannelMax - kRemoteChannelMin) / 2U);
+    const int32_t deadzone = static_cast<int32_t>(kRemoteDeadzone);
+
+    int32_t delta = static_cast<int32_t>(channel) - mid;
+    if (delta > half_range)
+    {
+        delta = half_range;
+    }
+    else if (delta < -half_range)
+    {
+        delta = -half_range;
+    }
+
+    if ((delta >= -deadzone) && (delta <= deadzone))
+    {
+        return 0.0f;
+    }
+
+    const float sign = (delta > 0) ? 1.0f : -1.0f;
+    const int32_t magnitude = ((delta > 0) ? delta : -delta) - deadzone;
+    return sign * static_cast<float>(magnitude) / static_cast<float>(half_range - deadzone);
+}
+
+/**
+ * @brief 把右摇杆 X 通道映射为舵机目标角度。
+ * @note 无，只读计算；返回 false 表示摇杆在死区内，应保持当前目标角度。
+ */
+static bool MapRemoteServoAngle(uint16_t channel, float& angle_deg)
+{
+    const int32_t delta = static_cast<int32_t>(channel) - static_cast<int32_t>(kRemoteChannelMid);
+    const int32_t deadzone = static_cast<int32_t>(kRemoteDeadzone);
+    if ((delta >= -deadzone) && (delta <= deadzone))
+    {
+        return false;
+    }
+
+    const float normalized = NormalizeRemoteChannel(channel);
+    const float mid_angle = kServoMaxAngleDeg * 0.5f;
+    angle_deg = mid_angle + (normalized * mid_angle);
+    return true;
+}
+
+/**
+ * @brief 首次进入舵机相关任务时初始化舵机并回中。
+ * @note 改变：g_servo 使能扭矩并写入 kServoInitAngleDeg；同步 s_servo_ready、s_servo_target_deg、s_servo_actual_deg 和 s_last_servo_tick。
+ */
+static void EnsureServoInitialized(void)
+{
+    if (s_servo_ready)
+    {
+        return;
+    }
+
+    s_servo_ready = true;
+    g_servo.Init();
+    g_servo.SetAngle(kServoInitAngleDeg);
+    s_servo_target_deg = kServoInitAngleDeg;
+    s_servo_actual_deg = kServoInitAngleDeg;
+    s_last_servo_tick = osKernelGetTickCount();
+}
+
+/**
+ * @brief 按控制周期执行 M1 速度闭环。
+ * @note 改变：到达周期时更新 s_last_control_tick、g_encoder[0] 的转速与累计计数、s_pid 状态和 g_motor[0] 的 PWM；返回本轮是否执行了控制。
+ */
+static bool UpdateMotorSpeedControl(uint32_t now)
+{
+    if ((now - s_last_control_tick) < kControlPeriodMs)
+    {
+        return false;
+    }
+
+    const float dt_s = static_cast<float>(now - s_last_control_tick) * 0.001f;
+    s_last_control_tick = now;
+
+    g_encoder[0].Update(dt_s);
+    const float output = s_pid.Calculate(s_target_rpm, g_encoder[0].GetRpm(), dt_s);
+    g_motor[0].SetSpeed(static_cast<int32_t>(output));
+    return true;
+}
+
+/**
+ * @brief 读回一次舵机实际角度，读取失败时保持旧值。
+ * @note 改变：读取成功时更新 s_servo_actual_deg。
+ */
+static void UpdateServoReadback(void)
+{
+    float actual_deg = s_servo_actual_deg;
+    if (g_servo.ReadAngle(actual_deg))
+    {
+        s_servo_actual_deg = actual_deg;
+    }
+}
+
+/**
  * @brief 题 1：iBus 接收并打印通道值。
  * @note 改变：清空 g_ibus_uart 队列并更新 s_ibus 解析状态与有效帧计数；有新帧时每 200 ms 通过 Logger 打印 14 路通道。
  */
@@ -235,20 +340,7 @@ static void Task1_Ibus(void)
 static void Task3_Servo(void)
 {
     /* 首次进入题 3 时初始化舵机并回到中位 */
-    if (!s_servo_ready)
-    {
-        /* 标记已初始化，避免每次循环重复初始化 */
-        s_servo_ready = true;
-        /* 使能舵机扭矩 */
-        g_servo.Init();
-        /* 发送中位目标角度 */
-        g_servo.SetAngle(kServoInitAngleDeg);
-        /* 同步目标角度和实际角度的初值 */
-        s_servo_target_deg = kServoInitAngleDeg;
-        s_servo_actual_deg = kServoInitAngleDeg;
-        /* 记录本次初始化的时刻 */
-        s_last_servo_tick = osKernelGetTickCount();
-    }
+    EnsureServoInitialized();
 
     /* 解析上位机发来的 A 角度命令 */
     HandleServoCommandUart();
@@ -263,16 +355,11 @@ static void Task3_Servo(void)
     /* 更新本次回读时刻 */
     s_last_servo_tick = now;
 
-    /* 先保留上次的有效角度，读取成功才覆盖 */
-    float actual_deg = s_servo_actual_deg;
     /* 读回舵机当前位置 */
-    if (g_servo.ReadAngle(actual_deg))
-    {
-        s_servo_actual_deg = actual_deg;
-    }
+    UpdateServoReadback();
 
-    /* 组两通道数据：通道 0 实际角度，通道 1 目标角度 */
-    const float vofa_values[2] = {s_servo_actual_deg, s_servo_target_deg};
+    /* 组两通道数据：通道 0 目标角度，通道 1 实际角度 */
+    const float vofa_values[2] = {s_servo_target_deg, s_servo_actual_deg};
     /* 通过 USART1 发送 VOFA 帧 */
     Vofa_SendFloats(g_uart, vofa_values, 2U);
 }
@@ -288,42 +375,91 @@ static void Task4_MotorSpeed(void)
 
     /* 读取当前系统节拍数（ms） */
     const uint32_t now = osKernelGetTickCount();
-    /* 按 kControlPeriodMs 控制速度环执行周期 */
-    if ((now - s_last_control_tick) < kControlPeriodMs)
+    /* 按 kControlPeriodMs 执行 M1 速度闭环 */
+    if (!UpdateMotorSpeedControl(now))
     {
         return;
     }
 
-    /* 计算本次控制周期的时间间隔，单位秒 */
-    const float dt_s = static_cast<float>(now - s_last_control_tick) * 0.001f;
-    /* 更新上一次控制时刻 */
-    s_last_control_tick = now;
-
-    /* 采样 M1 编码器并更新当前转速 */
-    g_encoder[0].Update(dt_s);
-    /* 用 PID 计算 M1 电机输出量 */
-    const float output = s_pid.Calculate(s_target_rpm, g_encoder[0].GetRpm(), dt_s);
-    /* 把输出量写入 M1 电机 PWM */
-    g_motor[0].SetSpeed(static_cast<int32_t>(output));
-
-    /* 组两通道数据：通道 0 实际转速，通道 1 目标转速 */
-    const float vofa_values[2] = {g_encoder[0].GetRpm(), s_target_rpm};
+    /* 组两通道数据：通道 0 目标转速，通道 1 实际转速 */
+    const float vofa_values[2] = {s_target_rpm, g_encoder[0].GetRpm()};
     /* 通过 USART1 发送 VOFA 帧 */
     Vofa_SendFloats(g_uart, vofa_values, 2U);
 }
 
 /**
- * @brief 题 5：手柄遥控（待实现）。
- * @note 改变：无（占位函数）。
+ * @brief 题 5：Xbox 手柄通过 iBus 遥控 M1 电机与舵机。
+ * @note 改变：解析 g_ibus_uart 的 iBus 帧；CH1 映射到 s_target_rpm，CH0 映射到 s_servo_target_deg，CH6 高于阈值才使能；按周期执行 M1 速度闭环、舵机回读，并通过 g_uart 发送“电机实际转速 + 舵机实际角度”两通道 VOFA 帧。
  */
 static void Task5_RemoteCar(void)
 {
-    /* TODO */
+    /* 首次进入题 5 时初始化舵机并回到中位 */
+    EnsureServoInitialized();
+
+    /* 取完 iBus 接收队列中的帧并喂给解包器 */
+    Uart::Frame frame{};
+    bool got_valid_frame = false;
+    while (g_ibus_uart.Receive(frame))
+    {
+        if (s_ibus.Feed(frame.data, frame.length))
+        {
+            got_valid_frame = true;
+        }
+    }
+
+    const uint32_t now = osKernelGetTickCount();
+    /* 记录最近一次有效 iBus 帧的时刻，用于断链判断 */
+    if (got_valid_frame)
+    {
+        s_remote_last_rx_tick = now;
+        s_remote_has_frame = true;
+    }
+
+    /* 超过 kRemoteLinkTimeoutMs 没有新帧则视为断链 */
+    const bool link_ok =
+        s_remote_has_frame && ((now - s_remote_last_rx_tick) < kRemoteLinkTimeoutMs);
+    /* CH6 为 START 使能开关，高电平才允许输出 */
+    const bool armed = link_ok && (s_ibus.Channel(6) >= kRemoteArmThreshold);
+
+    if (armed)
+    {
+        /* 左摇杆 Y（CH1）控制 M1 目标转速，中位带死区 */
+        s_target_rpm = NormalizeRemoteChannel(s_ibus.Channel(1)) * kRemoteSpeedMaxRpm;
+
+        /* 右摇杆 X（CH0）控制舵机目标角度，中位死区内保持当前目标 */
+        float servo_angle_deg = s_servo_target_deg;
+        if (MapRemoteServoAngle(s_ibus.Channel(0), servo_angle_deg))
+        {
+            const float diff = servo_angle_deg - s_servo_target_deg;
+            if ((diff > 0.1f) || (diff < -0.1f))
+            {
+                s_servo_target_deg = servo_angle_deg;
+                g_servo.SetAngle(s_servo_target_deg);
+            }
+        }
+    }
+    else
+    {
+        /* 未使能或断链时电机目标清零，舵机保持当前目标角度 */
+        s_target_rpm = 0.0f;
+    }
+
+    /* 按 kControlPeriodMs 执行 M1 速度闭环 */
+    UpdateMotorSpeedControl(now);
+
+    /* 按 kServoReadPeriodMs 回读舵机并发送两通道 VOFA */
+    if ((now - s_last_servo_tick) >= kServoReadPeriodMs)
+    {
+        s_last_servo_tick = now;
+        UpdateServoReadback();
+        const float vofa_values[2] = {g_encoder[0].GetRpm(), s_servo_actual_deg};
+        Vofa_SendFloats(g_uart, vofa_values, 2U);
+    }
 }
 
 /**
- * @brief 复位题 3、题 4 的控制状态。
- * @note 改变：清空 s_pid 历史状态，s_target_rpm 清零，停止 g_motor[0]，刷新控制与舵机时间戳，复位舵机目标/实际角度和初始化标记。
+ * @brief 复位题 3、题 4、题 5 的控制状态。
+ * @note 改变：清空 s_pid 历史状态，s_target_rpm 清零，停止 g_motor[0]，刷新控制与舵机时间戳，复位舵机目标/实际角度和初始化标记，清空题 5 的 iBus 连接状态。
  */
 static void ResetControlState(void)
 {
@@ -343,6 +479,9 @@ static void ResetControlState(void)
     s_servo_actual_deg = kServoInitAngleDeg;
     /* 复位题 3 的回读时刻 */
     s_last_servo_tick = now;
+    /* 复位题 5 的 iBus 连接状态，重新等待有效帧 */
+    s_remote_has_frame = false;
+    s_remote_last_rx_tick = 0U;
 }
 
 /**

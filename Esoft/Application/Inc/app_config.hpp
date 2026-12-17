@@ -25,5 +25,13 @@ constexpr float kMotorPidIntegralLimit = 50.0f; /* PID 积分项限幅（±） *
 constexpr float kServoMaxAngleDeg = 360.0f;  /* 舵机最大目标角度（度） */
 constexpr float kServoInitAngleDeg = 180.0f; /* 舵机初始化角度（度） */
 constexpr uint32_t kServoReadPeriodMs = 20U; /* 舵机位置回读周期（ms） */
+/* 题 5 手柄遥控 */
+constexpr uint16_t kRemoteChannelMin = 1000U;   /* iBus 通道最小值 */
+constexpr uint16_t kRemoteChannelMid = 1500U;   /* iBus 通道中位值 */
+constexpr uint16_t kRemoteChannelMax = 2000U;   /* iBus 通道最大值 */
+constexpr uint16_t kRemoteDeadzone = 30U;       /* 摇杆中位死区（通道值） */
+constexpr uint16_t kRemoteArmThreshold = 1600U; /* CH6 高于该值视为使能 */
+constexpr float kRemoteSpeedMaxRpm = 60.0f;     /* 左摇杆 Y 满量程目标转速（rpm） */
+constexpr uint32_t kRemoteLinkTimeoutMs = 200U; /* 超过该时间无有效帧视为断链（ms） */
 
 #endif  // __APP_CONFIG_HPP
