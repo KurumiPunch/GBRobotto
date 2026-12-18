@@ -1,6 +1,9 @@
 /**
  * @file    bsp_uart_rtos.hpp
  * @brief   串口：DMA + 空闲中断收帧，按帧投递到队列。
+ * @provides 提供的接口：kUartFrameBytes、Uart::Frame、Uart 类的构造函数以及 Init()/Send()/SendBlocking()/Receive()/OnRxEvent()/Handle() 接口。
+ * @boundary 职责边界：只封装单路 UART 的 DMA 空闲中断收帧、队列投递和收发操作；不做协议解析、不配置引脚与时钟。
+ * @deps    依赖关系：<cstdint>、stm32f4xx_hal.h、cmsis_os2.h。
  */
 
 #ifndef __BSP_UART_RTOS_H__

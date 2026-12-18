@@ -1,6 +1,9 @@
 /**
  * @file    bsp_uart_rtos.cpp
  * @brief   串口 DMA 收发实现。
+ * @provides 提供的接口：Uart::Init/Send/SendBlocking/Receive/OnRxEvent 的实现。
+ * @boundary 职责边界：只负责 HAL UART/DMA 收发、空闲事件成帧和消息队列读写；不解释帧内容，不管理业务队列的生命周期。
+ * @deps    依赖关系：bsp_uart_rtos.hpp、<cstring>，并通过头文件使用 HAL 与 CMSIS-RTOS2。
  */
 
 #include "bsp_uart_rtos.hpp"
@@ -13,7 +16,9 @@
  */
 void Uart::Init(osMessageQueueId_t rx_queue)
 {
+    /* 实现：保存接收队列句柄，供中断回调投递帧。改变：rx_queue_。 */
     rx_queue_ = rx_queue;
+    /* 实现：启动 32 字节 DMA 空闲接收。改变：huart_ 的接收状态与 DMA 通道。 */
     HAL_UARTEx_ReceiveToIdle_DMA(huart_, rx_buf_, kUartFrameBytes);
 }
 
@@ -25,6 +30,7 @@ void Uart::Init(osMessageQueueId_t rx_queue)
  */
 void Uart::Send(const uint8_t* data, uint16_t size)
 {
+    /* 实现：通过 DMA 启动一次异步发送。改变：串口发送状态与 DMA 通道，不阻塞等待。 */
     HAL_UART_Transmit_DMA(huart_, data, size);
 }
 
@@ -37,6 +43,7 @@ void Uart::Send(const uint8_t* data, uint16_t size)
  */
 void Uart::SendBlocking(const uint8_t* data, uint16_t size, uint32_t timeout_ms)
 {
+    /* 实现：以轮询方式阻塞发送指定字节数。改变：发送寄存器与串口发送状态。 */
     HAL_UART_Transmit(huart_, data, size, timeout_ms);
 }
 
@@ -47,6 +54,7 @@ void Uart::SendBlocking(const uint8_t* data, uint16_t size, uint32_t timeout_ms)
  */
 bool Uart::Receive(Frame& frame)
 {
+    /* 实现：非阻塞从消息队列取一帧。改变：取到帧时写 frame，不修改串口硬件。 */
     return osMessageQueueGet(rx_queue_, &frame, nullptr, 0U) == osOK;
 }
 
@@ -64,10 +72,12 @@ void Uart::OnRxEvent(uint16_t size)
     }
 
     /* 整帧入队后重启接收 */
+    /* 实现：把接收缓冲和长度封装成帧并投递到队列。改变：frame 局部缓冲和 rx_queue_ 队列。 */
     Frame frame{};
     frame.length = static_cast<uint8_t>(size);
     std::memcpy(frame.data, rx_buf_, size);
 
     osMessageQueuePut(rx_queue_, &frame, 0, 0);
+    /* 实现：重新挂上 32 字节 DMA 空闲接收，准备下一帧。改变：串口接收状态与 DMA 指针。 */
     HAL_UARTEx_ReceiveToIdle_DMA(huart_, rx_buf_, kUartFrameBytes);
 }

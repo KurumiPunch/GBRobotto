@@ -1,6 +1,9 @@
 /**
  * @file    vofa_plot.hpp
  * @brief   VOFA+ JustFloat 波形输出工具。
+ * @provides 提供的接口：Vofa_SendFloats(Uart&, const float*, uint8_t) 接口。
+ * @boundary 职责边界：只负责 VOFA+ JustFloat 浮点通道组帧；最多 8 通道，不做采样、格式解析或串口初始化。
+ * @deps    依赖关系：bsp_uart_rtos.hpp。
  */
 
 #ifndef __VOFA_PLOT_HPP

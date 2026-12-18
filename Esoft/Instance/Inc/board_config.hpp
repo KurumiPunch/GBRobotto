@@ -1,3 +1,11 @@
+/**
+ * @file    board_config.hpp
+ * @brief   板级数量与编码器标定常量。
+ * @provides 提供的接口：kMotorCount、kUartCount、kEncoderCountsPerRev、kEncoderLpfAlpha。
+ * @boundary 职责边界：只定义板级数量和标定常量；不声明硬件对象。
+ * @deps    依赖关系：<cstdint>。
+ */
+
 #ifndef __BOARD_CONFIG_HPP
 #define __BOARD_CONFIG_HPP
 

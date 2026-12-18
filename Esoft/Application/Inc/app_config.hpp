@@ -1,12 +1,15 @@
+/**
+ * @file    app_config.hpp
+ * @brief   应用层可调参数。
+ * @provides 提供的接口：kControlPeriodMs、kCmdQueueDepth、kIbusQueueDepth、kMotorTargetRpmLimit、kMotorPid* 参数、kServo* 参数、kRemote* 遥控映射常量。
+ * @boundary 职责边界：只定义应用层可调参数；不放业务逻辑，不包含任何硬件头文件。
+ * @deps    依赖关系：<cstdint>。
+ */
+
 #ifndef __APP_CONFIG_HPP
 #define __APP_CONFIG_HPP
 
 #include <cstdint>
-
-/**
- * @file    app_config.hpp
- * @brief   应用层可调参数。
- */
 
 /* 控制周期（ms） */
 constexpr uint32_t kControlPeriodMs = 10U;

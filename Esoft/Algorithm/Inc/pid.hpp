@@ -1,6 +1,9 @@
 /**
  * @file    pid.hpp
  * @brief   PID 控制器：位置式与增量式两种实现。
+ * @provides 提供的接口：PID 类及其 Mode 枚举、构造函数、Calculate()、Reset()、SetParams()、Kp()/Ki()/Kd()、SetMode() 接口。
+ * @boundary 职责边界：只负责位置式/增量式 PID 数学计算、限幅和历史状态管理；不依赖硬件、单位由参数约定。
+ * @deps    依赖关系：无直接依赖（仅使用基础 C++ 类型）。
  */
 
 #ifndef __PID_HPP
