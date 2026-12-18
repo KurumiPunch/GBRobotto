@@ -1,6 +1,9 @@
 /**
  * @file    board.hpp
  * @brief   板级对象及引脚、定时器、串口映射。
+ * @provides 提供的接口：全局对象 g_uart、g_ibus_uart、g_servo、g_uarts、g_motor、g_encoder，以及 Board_Init()。
+ * @boundary 职责边界：只声明板级对象和板级初始化入口；具体句柄、引脚、定时器映射只在 board.cpp 中出现。
+ * @deps    依赖关系：board_config.hpp、bsp_uart_rtos.hpp、bsp_motor_dc.hpp、bsp_encoder.hpp、bsp_servo_sts3215.hpp、cmsis_os2.h。
  */
 
 #ifndef __BOARD_HPP

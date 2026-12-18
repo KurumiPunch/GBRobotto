@@ -1,12 +1,15 @@
+/**
+ * @file    bsp_motor_dc.hpp
+ * @brief   直流电机：1 路 PWM + 2 路方向脚（TB6612 单通道）。
+ * @provides 提供的接口：kMotorDcSpeedMax、MotorDc 类的构造函数以及 Init()/SetSpeed() 接口。
+ * @boundary 职责边界：只负责单路直流电机的 PWM 与方向脚控制；不配置定时器/引脚复用，不做编码器测速或闭环。
+ * @deps    依赖关系：tim.h（TIM/GPIO HAL 类型）。
+ */
+
 #ifndef __BSP_MOTOR_DC_HPP
 #define __BSP_MOTOR_DC_HPP
 
 #include "tim.h"
-
-/**
- * @file    bsp_motor_dc.hpp
- * @brief   直流电机：1 路 PWM + 2 路方向脚（TB6612 单通道）。
- */
 
 /* 速度输入范围：-1000 .. +1000 */
 constexpr int32_t kMotorDcSpeedMax = 1000;

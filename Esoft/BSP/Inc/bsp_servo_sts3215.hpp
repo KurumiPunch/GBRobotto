@@ -1,6 +1,9 @@
 /**
  * @file    bsp_servo_sts3215.hpp
  * @brief   STS3215 总线舵机（TTL 单线半双工）。
+ * @provides 提供的接口：Servo 类的构造函数以及 Init()/SetAngle()/ReadAngle() 公共接口（私有寄存器与收发包函数仅类内使用）。
+ * @boundary 职责边界：只负责单个 STS3215 舵机的寄存器读写、角度换算和半双工收发包；不初始化 USART2/GPIO，也不做多舵机总线仲裁。
+ * @deps    依赖关系：stm32f4xx_hal.h。
  */
 
 #ifndef ESOFT_BSP_SERVO_STS3215_HPP

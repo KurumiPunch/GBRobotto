@@ -1,3 +1,11 @@
+/**
+ * @file    app_main.h
+ * @brief   应用入口接口：任务选择与主循环。
+ * @provides 提供的接口：全局任务选择变量 g_task_select，以及 C 链接的 AppInit()、AppLoop()。
+ * @boundary 职责边界：只声明调度入口和任务选择变量；不包含各题任务实现，不暴露硬件对象。
+ * @deps    依赖关系：<stdint.h>。
+ */
+
 #ifndef __APP_MAIN_H
 #define __APP_MAIN_H
 

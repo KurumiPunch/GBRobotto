@@ -1,6 +1,9 @@
 /**
  * @file    bsp_servo_sts3215.cpp
  * @brief   STS3215 总线舵机实现。
+ * @provides 提供的接口：Servo 类的构造函数、Init()/SetAngle()/ReadAngle() 及私有寄存器/收发函数实现。
+ * @boundary 职责边界：只负责 STS3215 协议组帧、校验、发送、接收和角度到位置的换算；不配置串口外设，不管理多个舵机 ID。
+ * @deps    依赖关系：bsp_servo_sts3215.hpp。
  */
 
 #include "bsp_servo_sts3215.hpp"
@@ -36,6 +39,7 @@ Servo::Servo(UART_HandleTypeDef* huart, uint8_t ID)
  */
 bool Servo::Init(void)
 {
+    /* 实现：向扭矩使能寄存器写入 1。改变：舵机扭矩状态与 USART2 总线收发状态。 */
     const uint8_t enable = 1U;
     return WriteRegister(kTorqueEnableAddr, &enable, 1U);
 }
@@ -47,6 +51,7 @@ bool Servo::Init(void)
  */
 bool Servo::SetAngle(float angle_deg)
 {
+    /* 实现：把目标角度限制到 0–360° 合法范围。改变：局部 angle_deg。 */
     if (angle_deg < 0.0f)
     {
         angle_deg = 0.0f;
@@ -56,10 +61,12 @@ bool Servo::SetAngle(float angle_deg)
         angle_deg = kAngleMaxDeg;
     }
 
+    /* 实现：把角度按比例换算为 0–4095 的舵机位置，并拆成小端两字节。改变：局部 position 与 data。 */
     const uint16_t position =
         static_cast<uint16_t>((angle_deg * kPositionMax / kAngleMaxDeg) + 0.5f);
     const uint8_t data[2] = {static_cast<uint8_t>(position & 0xFFU),
                              static_cast<uint8_t>((position >> 8U) & 0xFFU)};
+    /* 实现：把位置数据写入目标位置寄存器。改变：舵机目标位置寄存器与总线状态。 */
     return WriteRegister(kGoalPositionAddr, data, 2U);
 }
 
@@ -70,12 +77,14 @@ bool Servo::SetAngle(float angle_deg)
  */
 bool Servo::ReadAngle(float& angle_deg)
 {
+    /* 实现：读取当前位置寄存器的两个字节。改变：局部 data；失败时直接返回 false。 */
     uint8_t data[2] = {};
     if (!ReadRegister(kPresentPositionAddr, data, 2U))
     {
         return false;
     }
 
+    /* 实现：把小端两字节合并为位置值并换算成角度。改变：输出参数 angle_deg。 */
     const uint16_t position = static_cast<uint16_t>(data[0] | (data[1] << 8U));
     angle_deg = static_cast<float>(position) * kAngleMaxDeg / kPositionMax;
     return true;
@@ -90,6 +99,7 @@ bool Servo::ReadAngle(float& angle_deg)
  */
 bool Servo::WriteRegister(uint8_t addr, const uint8_t* data, uint8_t length)
 {
+    /* 实现：组装写指令帧的帧头、ID、长度、指令和寄存器地址。改变：局部 packet。 */
     uint8_t packet[16] = {};
     packet[0] = 0xFFU;
     packet[1] = 0xFFU;
@@ -98,6 +108,7 @@ bool Servo::WriteRegister(uint8_t addr, const uint8_t* data, uint8_t length)
     packet[4] = kInstructionWrite;
     packet[5] = addr;
 
+    /* 实现：追加写入数据并累加校验和。改变：packet 的数据区和末尾校验字节。 */
     uint8_t sum = 0U;
     sum += packet[2];
     sum += packet[3];
@@ -110,6 +121,7 @@ bool Servo::WriteRegister(uint8_t addr, const uint8_t* data, uint8_t length)
     }
     packet[6U + length] = static_cast<uint8_t>(~sum);
 
+    /* 实现：发送整帧并清掉总线上残留的应答字节。改变：串口发送状态、舵机寄存器与接收缓冲。 */
     if (!SendPacket(packet, static_cast<uint16_t>(7U + length)))
     {
         return false;
@@ -128,6 +140,7 @@ bool Servo::WriteRegister(uint8_t addr, const uint8_t* data, uint8_t length)
  */
 bool Servo::ReadRegister(uint8_t addr, uint8_t* data, uint8_t length)
 {
+    /* 实现：组装读指令帧的固定字段。改变：局部 packet。 */
     uint8_t packet[8] = {};
     packet[0] = 0xFFU;
     packet[1] = 0xFFU;
@@ -137,6 +150,7 @@ bool Servo::ReadRegister(uint8_t addr, uint8_t* data, uint8_t length)
     packet[5] = addr;
     packet[6] = length;
 
+    /* 实现：计算读指令帧校验和并写入帧尾。改变：packet[7]。 */
     uint8_t sum = 0U;
     for (uint8_t i = 2U; i < 7U; ++i)
     {
@@ -144,6 +158,7 @@ bool Servo::ReadRegister(uint8_t addr, uint8_t* data, uint8_t length)
     }
     packet[7] = static_cast<uint8_t>(~sum);
 
+    /* 实现：发送读请求并接收应答数据。改变：总线状态、data 输出缓冲；失败返回 false。 */
     if (!SendPacket(packet, static_cast<uint16_t>(sizeof(packet))))
     {
         return false;
@@ -160,6 +175,7 @@ bool Servo::ReadRegister(uint8_t addr, uint8_t* data, uint8_t length)
  */
 bool Servo::SendPacket(const uint8_t* packet, uint16_t length)
 {
+    /* 实现：切到发送方向，阻塞发送一帧，再切回接收方向。改变：USART2 的 TE/RE 方向位与发送状态。 */
     HAL_HalfDuplex_EnableTransmitter(huart_);
     const HAL_StatusTypeDef status =
         HAL_UART_Transmit(huart_, const_cast<uint8_t*>(packet), length, kTxTimeoutMs);
@@ -175,11 +191,13 @@ bool Servo::SendPacket(const uint8_t* packet, uint16_t length)
  */
 bool Servo::ReceivePacket(uint8_t* data, uint8_t length)
 {
+    /* 实现：准备接收缓冲、字节计数和超时起点。改变：局部 raw、count、start。 */
     const uint8_t total = static_cast<uint8_t>(6U + length);
     uint8_t raw[16] = {};
     uint8_t count = 0U;
     const uint32_t start = HAL_GetTick();
 
+    /* 实现：在超时时间内逐字节读取应答。改变：局部 raw、count；超时退出循环。 */
     while ((HAL_GetTick() - start) <= kRxTimeoutMs)
     {
         uint8_t byte = 0U;
@@ -188,6 +206,7 @@ bool Servo::ReceivePacket(uint8_t* data, uint8_t length)
             continue;
         }
 
+        /* 实现：前两个字节必须组成 0xFF 0xFF 帧头；不匹配时重置帧头计数。改变：raw 与 count。 */
         if (count < 2U)
         {
             if (byte == 0xFFU)
@@ -201,12 +220,14 @@ bool Servo::ReceivePacket(uint8_t* data, uint8_t length)
             continue;
         }
 
+        /* 实现：帧头之后持续收满整帧。改变：raw 与 count；未收满时不解析。 */
         raw[count++] = byte;
         if (count < total)
         {
             continue;
         }
 
+        /* 实现：校验 ID、长度和校验和，通过后提取数据区。改变：输出参数 data；校验失败则重置 count。 */
         if (raw[2] == ID_ && raw[3] == static_cast<uint8_t>(length + 2U))
         {
             uint8_t sum = 0U;
@@ -227,6 +248,7 @@ bool Servo::ReceivePacket(uint8_t* data, uint8_t length)
         count = 0U;
     }
 
+    /* 实现：超时仍未收到完整有效帧。改变：无，返回 false。 */
     return false;
 }
 
@@ -236,6 +258,7 @@ bool Servo::ReceivePacket(uint8_t* data, uint8_t length)
  */
 void Servo::FlushRx(void)
 {
+    /* 实现：按 1 ms 超时逐字节读取接收寄存器并丢弃。改变：清空 USART2 接收数据寄存器中的残留字节。 */
     uint8_t byte = 0U;
     while (HAL_UART_Receive(huart_, &byte, 1U, 1U) == HAL_OK)
     {

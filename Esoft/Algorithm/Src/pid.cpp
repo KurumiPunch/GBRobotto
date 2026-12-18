@@ -1,6 +1,9 @@
 /**
  * @file    pid.cpp
  * @brief   PID 控制器的两种实现。
+ * @provides 提供的接口：PID 类的构造函数、Calculate()、Reset()、SetParams()、SetMode() 及内部位置式/增量式计算实现。
+ * @boundary 职责边界：只负责 PID 运算、积分/输出限幅和历史误差维护；不访问外设，不做任务调度。
+ * @deps    依赖关系：pid.hpp。
  */
 
 #include "pid.hpp"
@@ -13,6 +16,7 @@
  */
 static float ClampSymmetric(float value, float limit)
 {
+    /* 实现：把输入夹在 [-limit, limit] 内并返回。改变：无，不修改任何状态。 */
     return (value > limit) ? limit : ((value < -limit) ? -limit : value);
 }
 
@@ -46,6 +50,7 @@ PID::PID(float kp, float ki, float kd, float output_limit, float integral_limit,
  */
 void PID::Reset(void)
 {
+    /* 实现：清空积分、上次输出和两拍历史误差。改变：integral_、output_prev_、error_prev1_、error_prev2_。 */
     integral_ = 0.0f;
     output_prev_ = 0.0f;
     error_prev1_ = 0.0f;
@@ -61,6 +66,7 @@ void PID::Reset(void)
  */
 void PID::SetParams(float kp, float ki, float kd)
 {
+    /* 实现：更新三个增益系数。改变：kp_、ki_、kd_；保留当前历史状态。 */
     kp_ = kp;
     ki_ = ki;
     kd_ = kd;
@@ -73,6 +79,7 @@ void PID::SetParams(float kp, float ki, float kd)
  */
 void PID::SetMode(Mode mode)
 {
+    /* 实现：模式变化时切换计算方式并清空历史。改变：mode_；切换时调用 Reset 清空四个历史状态。 */
     if (mode != mode_)
     {
         mode_ = mode;
@@ -89,8 +96,10 @@ void PID::SetMode(Mode mode)
  */
 float PID::Calculate(float target, float current, float dt_s)
 {
+    /* 实现：根据目标和反馈计算本拍误差。改变：仅局部 error，不直接修改成员。 */
     const float error = target - current;
 
+    /* 实现：按当前模式选择位置式或增量式计算。改变：由被调用的计算函数更新内部历史状态并返回输出。 */
     return (mode_ == Mode::Incremental) ? CalculateIncremental(error, dt_s)
                                         : CalculatePositional(error, dt_s);
 }
@@ -103,11 +112,14 @@ float PID::Calculate(float target, float current, float dt_s)
  */
 float PID::CalculatePositional(float error, float dt_s)
 {
+    /* 实现：把误差积分累加并限制在积分限幅内。改变：integral_。 */
     integral_ += error * dt_s;
     integral_ = ClampSymmetric(integral_, integral_limit_);
 
+    /* 实现：用相邻两拍误差计算微分项。改变：仅局部 derivative。 */
     const float derivative = (error - error_prev1_) / dt_s;
 
+    /* 实现：组合比例、积分、微分并限制总输出。改变：局部 raw/output；随后更新 error_prev1_ 并返回 output。 */
     const float raw = (kp_ * error) + (ki_ * integral_) + (kd_ * derivative);
     const float output = ClampSymmetric(raw, output_limit_);
 
@@ -123,11 +135,14 @@ float PID::CalculatePositional(float error, float dt_s)
  */
 float PID::CalculateIncremental(float error, float dt_s)
 {
+    /* 实现：按增量式公式用本次误差和历史误差计算输出增量。改变：仅局部 delta。 */
     const float delta = (kp_ * (error - error_prev1_)) + (ki_ * error * dt_s) +
                         (kd_ * (error - (2.0f * error_prev1_) + error_prev2_) / dt_s);
 
+    /* 实现：把增量累加到上次输出并限幅。改变：output_prev_。 */
     output_prev_ = ClampSymmetric(output_prev_ + delta, output_limit_);
 
+    /* 实现：保存两拍历史误差并返回累加后的输出。改变：error_prev2_、error_prev1_；返回 output_prev_。 */
     error_prev2_ = error_prev1_;
     error_prev1_ = error;
 

@@ -1,6 +1,9 @@
 /**
  * @file    bsp_encoder.cpp
  * @brief   编码器采样与转速换算。
+ * @provides 提供的接口：Encoder::Encoder()、Encoder::Init()、Encoder::Update()、Encoder::Reset() 的实现。
+ * @boundary 职责边界：只负责编码器定时器启停、CNT 读清零、转速计算和滤波；不做 PID 或 PWM 控制。
+ * @deps    依赖关系：bsp_encoder.hpp。
  */
 
 #include "bsp_encoder.hpp"
@@ -25,6 +28,7 @@ Encoder::Encoder(TIM_HandleTypeDef* htim, float counts_per_rev, float lpf_alpha)
  */
 void Encoder::Init(void)
 {
+    /* 实现：启动编码器模式定时器并把计数值清零。改变：htim_ 的编码器计数状态与 CNT。 */
     HAL_TIM_Encoder_Start(htim_, TIM_CHANNEL_ALL);
     __HAL_TIM_SET_COUNTER(htim_, 0);
 }
@@ -36,11 +40,14 @@ void Encoder::Init(void)
  */
 void Encoder::Update(float dt_s)
 {
+    /* 实现：读取本周期计数并把硬件计数器清零。改变：htim_ 的 CNT；局部 delta 保存读取值。 */
     const int16_t delta = __HAL_TIM_GET_COUNTER(htim_);
     __HAL_TIM_SET_COUNTER(htim_, 0);
 
+    /* 实现：用本周期计数和 dt_s 换算原始转速。改变：仅局部变量 rpm_raw，不修改成员。 */
     const float rpm_raw = static_cast<float>(delta) * 60.0f / (counts_per_rev_ * dt_s);
 
+    /* 实现：累加总计数并用一阶低通平滑转速。改变：total_ 与 rpm_。 */
     total_ += delta;
     /* 一阶低通：抑制低速时的计数抖动 */
     rpm_ += lpf_alpha_ * (rpm_raw - rpm_);
@@ -52,6 +59,7 @@ void Encoder::Update(float dt_s)
  */
 void Encoder::Reset(void)
 {
+    /* 实现：清掉滤波后的转速并把硬件计数器归零。改变：rpm_ 与 CNT；total_ 保持不变。 */
     rpm_ = 0.0f;
     __HAL_TIM_SET_COUNTER(htim_, 0);
 }

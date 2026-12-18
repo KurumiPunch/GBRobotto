@@ -1,6 +1,9 @@
 /**
  * @file    bsp_motor_dc.cpp
  * @brief   直流电机 PWM 与方向脚控制实现。
+ * @provides 提供的接口：MotorDc::Init()、MotorDc::SetSpeed() 的实现。
+ * @boundary 职责边界：只负责启动 PWM 通道、设置方向脚电平和换算比较值；不负责 PID、编码器和外设时钟/引脚初始化。
+ * @deps    依赖关系：bsp_motor_dc.hpp（含 tim.h 的 TIM/GPIO 定义）。
  */
 
 #include "bsp_motor_dc.hpp"
@@ -12,8 +15,10 @@
 void MotorDc::Init(void)
 {
     /* CubeMX 只做 HAL_TIM_PWM_Init，通道必须显式 Start 才会有波形 */
+    /* 实现：启动指定 PWM 通道。改变：htim_ 的通道输出使能。 */
     HAL_TIM_PWM_Start(htim_, channel_);
 
+    /* 实现：把正反转方向脚拉低并写 0 占空比。改变：GPIO 引脚电平与 TIM 比较寄存器。 */
     HAL_GPIO_WritePin(port_, fwd_pin_, GPIO_PIN_RESET);
     HAL_GPIO_WritePin(port_, rev_pin_, GPIO_PIN_RESET);
     __HAL_TIM_SET_COMPARE(htim_, channel_, 0U);
@@ -27,6 +32,7 @@ void MotorDc::Init(void)
 void MotorDc::SetSpeed(int32_t speed)
 {
     /* 限幅在换算占空比之前：调用方传任意值，不越界也不产生反向直通 */
+    /* 实现：把速度指令限制在 ±kMotorDcSpeedMax。改变：局部 speed。 */
     if (speed > kMotorDcSpeedMax)
     {
         speed = kMotorDcSpeedMax;
@@ -37,6 +43,7 @@ void MotorDc::SetSpeed(int32_t speed)
     }
 
     /* 先定方向再给占空比：两个方向脚不会同时为高，不会出现直通 */
+    /* 实现：按速度符号设置正转/反转/停止方向脚。改变：fwd_pin_、rev_pin_ 电平；负速度取绝对值用于占空比。 */
     if (speed > 0)
     {
         HAL_GPIO_WritePin(port_, fwd_pin_, GPIO_PIN_SET);
@@ -55,6 +62,7 @@ void MotorDc::SetSpeed(int32_t speed)
     }
 
     /* 实时取 ARR，避免 CubeMX 改了 PWM 频率后这里的换算失配 */
+    /* 实现：读取当前 ARR 计算周期，把 0–1000 的幅值线性换算为比较值。改变：TIM 比较寄存器 PWM 占空比。 */
     const uint32_t period = (uint32_t)__HAL_TIM_GET_AUTORELOAD(htim_) + 1U;
     const uint32_t compare = (uint32_t)speed * period / (uint32_t)kMotorDcSpeedMax;
 
