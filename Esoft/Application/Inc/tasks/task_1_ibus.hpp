@@ -1,9 +1,11 @@
 /**
  * @file    task_1_ibus.hpp
+ * @author  KurumiPunch
  * @brief   题 1 任务入口接口。
  * @provides 提供的接口：Task1_Ibus()。
  * @boundary 职责边界：只声明题 1 的任务入口；实现位于 Application/Src/tasks/task_1_ibus.cpp。
  * @deps    依赖关系：无直接依赖。
+ * @usage   使用方法：由 task_1_ibus.cpp 实现；在调度代码中包含本文件并按任务号调用 Task1_Ibus()，不直接操作硬件。
  */
 
 #ifndef __TASK_1_IBUS_HPP

@@ -1,9 +1,12 @@
 /**
  * @file    task_4_motor_speed.cpp
+ * @author  KurumiPunch
  * @brief   题 4：M1 电机速度闭环与 VOFA 输出。
  * @provides 提供的接口：Task4_MotorSpeed()、Task4_MotorSpeedReset() 的定义。
  * @boundary 职责边界：只负责题 4 的 V 命令解析、M1 速度闭环和 VOFA 输出；不初始化 PWM/编码器外设，不控制其他电机或舵机。
  * @deps    依赖关系：tasks/task_4_motor_speed.hpp、cmsis_os.h、app_config.hpp、board.hpp、pid.hpp、vofa_plot.hpp。
+ * @usage   使用方法：在调度循环中调用 Task4_MotorSpeed()；切换到其他任务或初始化时调用 Task4_MotorSpeedReset()。
+ *          通过上位机串口发送 V<rpm>（如 V30、V-30、V0）设置 M1 目标转速。
  */
 
 #include "tasks/task_4_motor_speed.hpp"

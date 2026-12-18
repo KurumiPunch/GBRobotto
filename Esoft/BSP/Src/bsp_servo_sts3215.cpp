@@ -1,9 +1,12 @@
 /**
  * @file    bsp_servo_sts3215.cpp
+ * @author  KurumiPunch
  * @brief   STS3215 总线舵机实现。
  * @provides 提供的接口：Servo 类的构造函数、Init()/SetAngle()/ReadAngle() 及私有寄存器/收发函数实现。
  * @boundary 职责边界：只负责 STS3215 协议组帧、校验、发送、接收和角度到位置的换算；不配置串口外设，不管理多个舵机 ID。
  * @deps    依赖关系：bsp_servo_sts3215.hpp。
+ * @usage   使用方法：由 Servo 的使用者通过头文件接口调用；构造后先 Init()，之后按需调用 SetAngle()/ReadAngle()。
+ *          使用前需确认对应串口为单线半双工、波特率与舵机一致并与舵机总线共地。
  */
 
 #include "bsp_servo_sts3215.hpp"
@@ -23,7 +26,7 @@ constexpr uint32_t kRxTimeoutMs = 10U;
 
 /**
  * @brief 构造舵机对象。
- * @param huart 舵机总线使用的 UART 句柄（USART2 单线半双工）。
+ * @param huart 舵机总线使用的 UART 句柄（需已配置为单线半双工）。
  * @param ID 舵机总线 ID，本机为 0。
  * @note 改变：保存串口句柄与舵机 ID，不发送数据。
  */
@@ -39,7 +42,7 @@ Servo::Servo(UART_HandleTypeDef* huart, uint8_t ID)
  */
 bool Servo::Init(void)
 {
-    /* 实现：向扭矩使能寄存器写入 1。改变：舵机扭矩状态与 USART2 总线收发状态。 */
+    /* 实现：向扭矩使能寄存器写入 1。改变：舵机扭矩状态与对应串口总线收发状态。 */
     const uint8_t enable = 1U;
     return WriteRegister(kTorqueEnableAddr, &enable, 1U);
 }
@@ -62,10 +65,8 @@ bool Servo::SetAngle(float angle_deg)
     }
 
     /* 实现：把角度按比例换算为 0–4095 的舵机位置，并拆成小端两字节。改变：局部 position 与 data。 */
-    const uint16_t position =
-        static_cast<uint16_t>((angle_deg * kPositionMax / kAngleMaxDeg) + 0.5f);
-    const uint8_t data[2] = {static_cast<uint8_t>(position & 0xFFU),
-                             static_cast<uint8_t>((position >> 8U) & 0xFFU)};
+    const uint16_t position = static_cast<uint16_t>((angle_deg * kPositionMax / kAngleMaxDeg) + 0.5f);
+    const uint8_t data[2] = {static_cast<uint8_t>(position & 0xFFU), static_cast<uint8_t>((position >> 8U) & 0xFFU)};
     /* 实现：把位置数据写入目标位置寄存器。改变：舵机目标位置寄存器与总线状态。 */
     return WriteRegister(kGoalPositionAddr, data, 2U);
 }
@@ -171,14 +172,13 @@ bool Servo::ReadRegister(uint8_t addr, uint8_t* data, uint8_t length)
  * @brief 发送一帧数据并切回接收。
  * @param packet 待发送数据包的首地址。
  * @param length 要发送的字节数。
- * @note 改变：切换 USART2 收发方向；发送失败时也切回接收。
+ * @note 改变：切换对应串口收发方向；发送失败时也切回接收。
  */
 bool Servo::SendPacket(const uint8_t* packet, uint16_t length)
 {
-    /* 实现：切到发送方向，阻塞发送一帧，再切回接收方向。改变：USART2 的 TE/RE 方向位与发送状态。 */
+    /* 实现：切到发送方向，阻塞发送一帧，再切回接收方向。改变：对应串口的 TE/RE 方向位与发送状态。 */
     HAL_HalfDuplex_EnableTransmitter(huart_);
-    const HAL_StatusTypeDef status =
-        HAL_UART_Transmit(huart_, const_cast<uint8_t*>(packet), length, kTxTimeoutMs);
+    const HAL_StatusTypeDef status = HAL_UART_Transmit(huart_, const_cast<uint8_t*>(packet), length, kTxTimeoutMs);
     HAL_HalfDuplex_EnableReceiver(huart_);
     return status == HAL_OK;
 }
@@ -258,7 +258,7 @@ bool Servo::ReceivePacket(uint8_t* data, uint8_t length)
  */
 void Servo::FlushRx(void)
 {
-    /* 实现：按 1 ms 超时逐字节读取接收寄存器并丢弃。改变：清空 USART2 接收数据寄存器中的残留字节。 */
+    /* 实现：按 1 ms 超时逐字节读取接收寄存器并丢弃。改变：清空对应串口接收数据寄存器中的残留字节。 */
     uint8_t byte = 0U;
     while (HAL_UART_Receive(huart_, &byte, 1U, 1U) == HAL_OK)
     {

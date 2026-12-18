@@ -1,9 +1,11 @@
 /**
  * @file    tool_log.cpp
+ * @author  KurumiPunch
  * @brief   Logger 实现：栈上格式化后用 Uart::SendBlocking 阻塞发送。
  * @provides 提供的接口：Logger::Printf() 的实现。
  * @boundary 职责边界：只负责栈上 vsnprintf 格式化并调用 Uart::SendBlocking 发送，超长截断；不做日志分级、缓冲或异步发送。
  * @deps    依赖关系：tool_log.hpp、<cstdarg>、<cstdio>。
+ * @usage   使用方法：由 Logger 的使用者通过头文件接口调用 Printf()；底层调用 Uart::SendBlocking，超长内容截断到 159 字节。
  */
 
 #include "tool_log.hpp"
@@ -35,8 +37,7 @@ void Logger::Printf(const char* fmt, ...)
     }
 
     /* 实现：把超长内容截断到缓冲区上限并阻塞发送。改变：写入 uart_ 的发送缓冲与串口发送状态。 */
-    const uint16_t send_len = (len >= static_cast<int>(sizeof(buf)))
-                                ? static_cast<uint16_t>(sizeof(buf) - 1U)
-                                : static_cast<uint16_t>(len);
+    const uint16_t send_len =
+        (len >= static_cast<int>(sizeof(buf))) ? static_cast<uint16_t>(sizeof(buf) - 1U) : static_cast<uint16_t>(len);
     uart_.SendBlocking(reinterpret_cast<const uint8_t*>(buf), send_len, 1000U);
 }

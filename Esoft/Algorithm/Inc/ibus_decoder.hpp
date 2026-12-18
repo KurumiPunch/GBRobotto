@@ -1,9 +1,12 @@
 /**
  * @file    ibus_decoder.hpp
+ * @author  KurumiPunch
  * @brief   iBus 遥控协议解码（32 字节帧，纯逻辑）。
  * @provides 提供的接口：IbusDecoder 类的 kChannelCount、kFrameBytes、Feed()、Channel()、FrameCount() 接口。
  * @boundary 职责边界：只负责 32 字节 iBus 帧的头识别、校验和计算和 14 路通道提取；不依赖 UART、队列和硬件。
  * @deps    依赖关系：<cstdint>。
+ * @usage   使用方法：在需要解析 iBus 字节流的代码中创建 IbusDecoder 对象，收到数据块后调用 Feed(data, len)，
+ *          再通过 Channel(0..13) 与 FrameCount() 读取结果；不依赖硬件，可独立测试或复用。
  */
 
 #ifndef __IBUS_DECODER_HPP

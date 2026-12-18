@@ -1,9 +1,11 @@
 /**
  * @file    task_4_motor_speed.hpp
+ * @author  KurumiPunch
  * @brief   题 4 任务入口与复位接口。
  * @provides 提供的接口：Task4_MotorSpeed()、Task4_MotorSpeedReset()。
  * @boundary 职责边界：只声明题 4 的任务入口和状态复位接口；实现位于 Application/Src/tasks/task_4_motor_speed.cpp。
  * @deps    依赖关系：无直接依赖。
+ * @usage   使用方法：由 task_4_motor_speed.cpp 实现；在调度代码中包含本文件，任务激活时调用 Task4_MotorSpeed()，切换或退出前调用 Task4_MotorSpeedReset()。
  */
 
 #ifndef __TASK_4_MOTOR_SPEED_HPP

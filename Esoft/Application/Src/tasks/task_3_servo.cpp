@@ -1,9 +1,12 @@
 /**
  * @file    task_3_servo.cpp
+ * @author  KurumiPunch
  * @brief   题 3：单 STS3215 舵机角度控制。
  * @provides 提供的接口：Task3_Servo()、Task3_ServoReset() 的定义。
- * @boundary 职责边界：只负责题 3 单舵机的 A 命令解析、目标/实际角度状态、初始化、回读和 VOFA 输出；不配置 USART2/GPIO，也不控制电机。
+ * @boundary 职责边界：只负责题 3 单舵机的 A 命令解析、目标/实际角度状态、初始化、回读和 VOFA 输出；不配置串口/GPIO，也不控制电机。
  * @deps    依赖关系：tasks/task_3_servo.hpp、cmsis_os.h、app_config.hpp、board.hpp、vofa_plot.hpp。
+ * @usage   使用方法：在调度循环中调用 Task3_Servo()；切换到其他任务或初始化时调用 Task3_ServoReset()。
+ *          通过上位机串口发送 A<角度>（0–360，无空格，如 A90）控制舵机。
  */
 
 #include "tasks/task_3_servo.hpp"

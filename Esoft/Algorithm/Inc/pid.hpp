@@ -1,9 +1,12 @@
 /**
  * @file    pid.hpp
+ * @author  KurumiPunch
  * @brief   PID 控制器：位置式与增量式两种实现。
  * @provides 提供的接口：PID 类及其 Mode 枚举、构造函数、Calculate()、Reset()、SetParams()、Kp()/Ki()/Kd()、SetMode() 接口。
  * @boundary 职责边界：只负责位置式/增量式 PID 数学计算、限幅和历史状态管理；不依赖硬件、单位由参数约定。
  * @deps    依赖关系：无直接依赖（仅使用基础 C++ 类型）。
+ * @usage   使用方法：在需要闭环计算的位置构造 PID 对象（默认位置式），每个控制周期调用 Calculate(target, current, dt_s)；
+ *          需要增量式时调用 SetMode(PID::Mode::Incremental)，调整参数用 SetParams()，复位用 Reset()。
  */
 
 #ifndef __PID_HPP
@@ -30,8 +33,7 @@ public:
      * @param mode 计算方式，默认位置式。
      * @note 改变：保存增益、限幅和模式，历史状态清零。
      */
-    PID(float kp, float ki, float kd, float output_limit, float integral_limit,
-        Mode mode = Mode::Positional);
+    PID(float kp, float ki, float kd, float output_limit, float integral_limit, Mode mode = Mode::Positional);
 
     /**
      * @brief 推进一拍并返回控制量。

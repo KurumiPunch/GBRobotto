@@ -1,9 +1,12 @@
 /**
  * @file    bsp_uart_rtos.cpp
+ * @author  KurumiPunch
  * @brief   串口 DMA 收发实现。
  * @provides 提供的接口：Uart::Init/Send/SendBlocking/Receive/OnRxEvent 的实现。
  * @boundary 职责边界：只负责 HAL UART/DMA 收发、空闲事件成帧和消息队列读写；不解释帧内容，不管理业务队列的生命周期。
  * @deps    依赖关系：bsp_uart_rtos.hpp、<cstring>，并通过头文件使用 HAL 与 CMSIS-RTOS2。
+ * @usage   使用方法：由 Uart 的使用者通过头文件接口间接调用；构造后先 Init(queue)，HAL 接收回调经 Handle() 匹配后进入 OnRxEvent()；
+ *          使用前需为对应串口开启 DMA 接收（Normal 模式）和全局中断。
  */
 
 #include "bsp_uart_rtos.hpp"

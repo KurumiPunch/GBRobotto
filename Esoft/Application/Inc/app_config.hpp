@@ -1,9 +1,11 @@
 /**
  * @file    app_config.hpp
+ * @author  KurumiPunch
  * @brief   应用层可调参数。
  * @provides 提供的接口：kControlPeriodMs、kCmdQueueDepth、kIbusQueueDepth、kMotorTargetRpmLimit、kMotorPid* 参数、kServo* 参数、kRemote* 遥控映射常量。
  * @boundary 职责边界：只定义应用层可调参数；不放业务逻辑，不包含任何硬件头文件。
  * @deps    依赖关系：<cstdint>。
+ * @usage   使用方法：在应用层代码中包含本文件，集中查看或修改控制周期、队列深度、PID/舵机/遥控参数；不在本文件保存运行时状态。
  */
 
 #ifndef __APP_CONFIG_HPP

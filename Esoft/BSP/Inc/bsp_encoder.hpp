@@ -1,9 +1,12 @@
 /**
  * @file    bsp_encoder.hpp
+ * @author  KurumiPunch
  * @brief   增量式编码器（定时器编码器模式，TI12 四倍频）。
  * @provides 提供的接口：Encoder 类的构造函数以及 Init()/Update()/GetRpm()/GetTotalRevs()/Reset() 接口。
  * @boundary 职责边界：只负责单路增量编码器的计数读取、转速换算、低通滤波和累计圈数；不配置定时器引脚，不做速度闭环。
  * @deps    依赖关系：stm32f4xx_hal.h。
+ * @usage   使用方法：在需要读取编码器的位置用定时器、每转计数 counts_per_rev 和滤波系数构造 Encoder；
+ *          调用 Init() 后周期性执行 Update(dt_s)，用 GetRpm()/GetTotalRevs() 读取；标定或换向时可用 Reset()。
  */
 
 #ifndef __BSP_ENCODER_HPP

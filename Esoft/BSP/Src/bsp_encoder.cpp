@@ -1,9 +1,12 @@
 /**
  * @file    bsp_encoder.cpp
+ * @author  KurumiPunch
  * @brief   编码器采样与转速换算。
  * @provides 提供的接口：Encoder::Encoder()、Encoder::Init()、Encoder::Update()、Encoder::Reset() 的实现。
  * @boundary 职责边界：只负责编码器定时器启停、CNT 读清零、转速计算和滤波；不做 PID 或 PWM 控制。
  * @deps    依赖关系：bsp_encoder.hpp。
+ * @usage   使用方法：由 Encoder 的使用者通过头文件接口调用；Init() 定时器启动后周期性调用 Update(dt_s)；
+ *          需要时调用 Reset()。使用前需将定时器配为 TI12 编码器模式并按实测标定 counts_per_rev。
  */
 
 #include "bsp_encoder.hpp"

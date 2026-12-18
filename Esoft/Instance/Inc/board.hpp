@@ -1,9 +1,12 @@
 /**
  * @file    board.hpp
+ * @author  KurumiPunch
  * @brief   板级对象及引脚、定时器、串口映射。
  * @provides 提供的接口：全局对象 g_uart、g_ibus_uart、g_servo、g_uarts、g_motor、g_encoder，以及 Board_Init()。
  * @boundary 职责边界：只声明板级对象和板级初始化入口；具体句柄、引脚、定时器映射只在 board.cpp 中出现。
  * @deps    依赖关系：board_config.hpp、bsp_uart_rtos.hpp、bsp_motor_dc.hpp、bsp_encoder.hpp、bsp_servo_sts3215.hpp、cmsis_os2.h。
+ * @usage   使用方法：在需要访问板级对象的应用或测试代码中包含本文件；调用方先创建接收队列，
+ *          再调用 Board_Init(cmd_queue, ibus_queue) 完成板级初始化，随后可直接使用暴露的全局对象。
  */
 
 #ifndef __BOARD_HPP
@@ -38,7 +41,7 @@ extern Encoder g_encoder[kMotorCount];
  * @brief 初始化串口接收、电机 PWM 和编码器。
  * @param cmd_queue 上位机命令串口 g_uart 的接收队列句柄。
  * @param ibus_queue ESP32 iBus 串口 g_ibus_uart 的接收队列句柄。
- * @note 改变：g_uart/g_ibus_uart 绑定队列并启动 DMA 接收；PE0/PE1 置高使能驱动；4 路电机启动 PWM 并清零占空比；4 路编码器启动计数并清零。
+ * @note 改变：g_uart/g_ibus_uart 绑定队列并启动 DMA 接收；STBY 使能脚置高；4 路电机启动 PWM 并清零占空比；4 路编码器启动计数并清零。
  */
 void Board_Init(osMessageQueueId_t cmd_queue, osMessageQueueId_t ibus_queue);
 
