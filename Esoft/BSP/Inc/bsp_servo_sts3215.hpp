@@ -1,9 +1,12 @@
 /**
  * @file    bsp_servo_sts3215.hpp
+ * @author  KurumiPunch
  * @brief   STS3215 总线舵机（TTL 单线半双工）。
  * @provides 提供的接口：Servo 类的构造函数以及 Init()/SetAngle()/ReadAngle() 公共接口（私有寄存器与收发包函数仅类内使用）。
- * @boundary 职责边界：只负责单个 STS3215 舵机的寄存器读写、角度换算和半双工收发包；不初始化 USART2/GPIO，也不做多舵机总线仲裁。
+ * @boundary 职责边界：只负责单个 STS3215 舵机的寄存器读写、角度换算和半双工收发包；不初始化串口/GPIO，也不做多舵机总线仲裁。
  * @deps    依赖关系：stm32f4xx_hal.h。
+ * @usage   使用方法：在需要控制单路 STS3215 的位置用已配置为单线半双工的 UART_HandleTypeDef* 与舵机 ID 构造 Servo；
+ *          先 Init() 使能扭矩，之后调用 SetAngle()/ReadAngle()。
  */
 
 #ifndef ESOFT_BSP_SERVO_STS3215_HPP
@@ -17,7 +20,7 @@ class Servo
 public:
     /**
      * @brief 构造舵机对象。
-     * @param huart 舵机总线使用的 UART 句柄（USART2 单线半双工）。
+ * @param huart 舵机总线使用的 UART 句柄（需已配置为单线半双工）。
      * @param ID 舵机总线 ID，本机为 0。
      * @note 改变：保存串口句柄与舵机 ID，不发送数据。
      */
@@ -66,7 +69,7 @@ private:
      * @brief 发送一帧数据并切回接收。
      * @param packet 待发送数据包的首地址。
      * @param length 要发送的字节数。
-     * @note 改变：切换 USART2 收发方向；发送失败时也切回接收。
+ * @note 改变：切换对应串口收发方向；发送失败时也切回接收。
      */
     bool SendPacket(const uint8_t* packet, uint16_t length);
 

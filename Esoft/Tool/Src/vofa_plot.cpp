@@ -1,9 +1,11 @@
 /**
  * @file    vofa_plot.cpp
+ * @author  KurumiPunch
  * @brief   VOFA+ JustFloat 组帧与发送。
  * @provides 提供的接口：Vofa_SendFloats() 的实现。
  * @boundary 职责边界：只负责把浮点数组和 JustFloat 帧尾拼装后阻塞发送；不负责数据采集和通道数配置。
  * @deps    依赖关系：vofa_plot.hpp、<cstring>。
+ * @usage   使用方法：由调用方通过 vofa_plot.hpp 调用 Vofa_SendFloats()；每次调用会阻塞发送，建议在低频监视周期内使用，不要在中断中调用。
  */
 
 #include "vofa_plot.hpp"

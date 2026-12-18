@@ -1,9 +1,11 @@
 /**
  * @file    app_main.cpp
+ * @author  KurumiPunch
  * @brief   业务入口：按 g_task_select 分发到对应任务文件。
  * @provides 提供的接口：AppInit()、AppLoop()、g_task_select 的定义；内部含 static ResetControlState() 用于任务切换复位。
  * @boundary 职责边界：负责任务选择、任务分发、全局控制状态复位和固定 10 ms 主循环节拍；不实现具体外设协议或业务动作。
  * @deps    依赖关系：app_main.h、<cstdint>、cmsis_os.h、app_config.hpp、board.hpp、tasks/task_*.hpp。
+ * @usage   使用方法：由 RTOS 任务入口在调度器启动后调用 AppInit() 一次，并在循环中持续调用 AppLoop()；调试时修改 g_task_select 切换任务。
  */
 
 #include "app_main.h"
@@ -62,10 +64,8 @@ static void ResetControlState(void)
 void AppInit(void)
 {
     /* 实现：为上位机命令串口和 iBus 串口创建接收队列。改变：在 RTOS 堆上分配两个消息队列。 */
-    const osMessageQueueId_t cmd_queue =
-        osMessageQueueNew(kCmdQueueDepth, sizeof(Uart::Frame), nullptr);
-    const osMessageQueueId_t ibus_queue =
-        osMessageQueueNew(kIbusQueueDepth, sizeof(Uart::Frame), nullptr);
+    const osMessageQueueId_t cmd_queue = osMessageQueueNew(kCmdQueueDepth, sizeof(Uart::Frame), nullptr);
+    const osMessageQueueId_t ibus_queue = osMessageQueueNew(kIbusQueueDepth, sizeof(Uart::Frame), nullptr);
 
     /* 实现：启动板级外设并把接收队列绑定到两路串口。改变：启动电机 PWM、编码器计数和串口 DMA 接收。 */
     Board_Init(cmd_queue, ibus_queue);

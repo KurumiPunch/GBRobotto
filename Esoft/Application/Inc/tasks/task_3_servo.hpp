@@ -1,9 +1,11 @@
 /**
  * @file    task_3_servo.hpp
+ * @author  KurumiPunch
  * @brief   题 3 任务入口与复位接口。
  * @provides 提供的接口：Task3_Servo()、Task3_ServoReset()。
  * @boundary 职责边界：只声明题 3 的任务入口和状态复位接口；实现位于 Application/Src/tasks/task_3_servo.cpp。
  * @deps    依赖关系：无直接依赖。
+ * @usage   使用方法：由 task_3_servo.cpp 实现；在调度代码中包含本文件，任务激活时调用 Task3_Servo()，切换或退出前调用 Task3_ServoReset()。
  */
 
 #ifndef __TASK_3_SERVO_HPP

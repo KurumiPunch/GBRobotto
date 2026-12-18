@@ -1,9 +1,12 @@
 /**
  * @file    task_5_remote_car.cpp
+ * @author  KurumiPunch
  * @brief   题 5：Xbox 手柄通过 iBus 遥控 M1 电机与舵机。
  * @provides 提供的接口：Task5_RemoteCar()、Task5_RemoteCarReset() 的定义。
  * @boundary 职责边界：只负责题 5 的 iBus 手柄映射、使能/死区/断链判断、M1 速度闭环、舵机目标更新和 VOFA 输出；不处理 USART1 文本命令，不配置外设。
  * @deps    依赖关系：tasks/task_5_remote_car.hpp、cmsis_os.h、app_config.hpp、board.hpp、ibus_decoder.hpp、pid.hpp、vofa_plot.hpp。
+ * @usage   使用方法：在调度循环中调用 Task5_RemoteCar()；切换到其他任务或初始化时调用 Task5_RemoteCarReset()。
+ *          手柄连 ESP32-C3 后按住 START（CH6）使能，左摇杆 Y 控 M1 转速，右摇杆 X 控舵机角度。
  */
 
 #include "tasks/task_5_remote_car.hpp"
@@ -176,8 +179,7 @@ void Task5_RemoteCar(void)
     }
 
     /* 实现：判断链路是否超时以及 CH6 是否达到使能阈值。改变：只计算局部 link_ok 与 armed。 */
-    const bool link_ok =
-        s_remote_has_frame && ((now - s_remote_last_rx_tick) < kRemoteLinkTimeoutMs);
+    const bool link_ok = s_remote_has_frame && ((now - s_remote_last_rx_tick) < kRemoteLinkTimeoutMs);
     const bool armed = link_ok && (s_ibus.Channel(6) >= kRemoteArmThreshold);
 
     /* 实现：使能时用 CH1 更新电机目标转速，用 CH0 更新舵机目标角度；未使能时只把电机目标清零。改变：s_target_rpm、s_servo_target_deg 与舵机目标位置。 */

@@ -1,9 +1,12 @@
 /**
  * @file    ibus_decoder.cpp
+ * @author  KurumiPunch
  * @brief   iBus 协议解码实现。
  * @provides 提供的接口：IbusDecoder::Feed() 与私有 IbusDecoder::ParseFrame() 的实现（Channel()/FrameCount() 为头文件内联）。
  * @boundary 职责边界：只负责 iBus 字节流状态机、校验和验证和通道值提取；不做串口收发和任务调度。
  * @deps    依赖关系：ibus_decoder.hpp。
+ * @usage   使用方法：由 IbusDecoder 的使用者通过头文件接口调用 Feed() 触发；无需直接调用 ParseFrame()；
+ *          输入应为连续字节流，帧格式为 0x20 0x40 + 14 路小端通道 + 校验和。
  */
 
 #include "ibus_decoder.hpp"
@@ -84,9 +87,8 @@ bool IbusDecoder::ParseFrame()
     }
 
     /* 实现：读取帧尾两字节的期望校验和并比较。改变：仅局部 expect；校验失败时返回 false 且不更新成员。 */
-    const uint16_t expect =
-        static_cast<uint16_t>(buffer_[kChecksumOffset]) |
-        static_cast<uint16_t>(static_cast<uint16_t>(buffer_[kChecksumOffset + 1U]) << 8U);
+    const uint16_t expect = static_cast<uint16_t>(buffer_[kChecksumOffset]) |
+                            static_cast<uint16_t>(static_cast<uint16_t>(buffer_[kChecksumOffset + 1U]) << 8U);
     if (sum != expect)
     {
         return false;

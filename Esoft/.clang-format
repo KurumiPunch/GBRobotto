@@ -14,7 +14,8 @@ IndentCaseLabels: false
 IndentAccessModifiers: false
 
 # ---------- 行宽 ----------
-ColumnLimit: 100
+# 中文等全角字符按显示宽度 2 列计算（clang-format 23 内置行为，无需额外配置）
+ColumnLimit: 120
 
 # ---------- 大括号：Allman，独占一行 ----------
 BreakBeforeBraces: Allman

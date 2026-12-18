@@ -1,9 +1,11 @@
 /**
  * @file    pid.cpp
+ * @author  KurumiPunch
  * @brief   PID 控制器的两种实现。
  * @provides 提供的接口：PID 类的构造函数、Calculate()、Reset()、SetParams()、SetMode() 及内部位置式/增量式计算实现。
  * @boundary 职责边界：只负责 PID 运算、积分/输出限幅和历史误差维护；不访问外设，不做任务调度。
  * @deps    依赖关系：pid.hpp。
+ * @usage   使用方法：由 PID 的使用者通过头文件接口调用构造函数与 Calculate()/Reset()/SetParams()/SetMode()，无需直接包含本 .cpp。
  */
 
 #include "pid.hpp"
@@ -100,8 +102,7 @@ float PID::Calculate(float target, float current, float dt_s)
     const float error = target - current;
 
     /* 实现：按当前模式选择位置式或增量式计算。改变：由被调用的计算函数更新内部历史状态并返回输出。 */
-    return (mode_ == Mode::Incremental) ? CalculateIncremental(error, dt_s)
-                                        : CalculatePositional(error, dt_s);
+    return (mode_ == Mode::Incremental) ? CalculateIncremental(error, dt_s) : CalculatePositional(error, dt_s);
 }
 
 /**
