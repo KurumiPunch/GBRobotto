@@ -113,15 +113,19 @@ float PID::Calculate(float target, float current, float dt_s)
  */
 float PID::CalculatePositional(float error, float dt_s)
 {
-    /* 实现：把误差积分累加并限制在积分限幅内。改变：integral_。 */
-    integral_ += error * dt_s;
-    integral_ = ClampSymmetric(integral_, integral_limit_);
-
     /* 实现：用相邻两拍误差计算微分项。改变：仅局部 derivative。 */
     const float derivative = (error - error_prev1_) / dt_s;
 
-    /* 实现：组合比例、积分、微分并限制总输出。改变：局部 raw/output；随后更新 error_prev1_ 并返回 output。 */
-    const float raw = (kp_ * error) + (ki_ * integral_) + (kd_ * derivative);
+    /* 实现：试探性累加积分并计算总输出；若输出已经饱和且误差还会继续推向饱和，则放弃本次积分更新（抗积分饱和）。改变：仅在不饱和或误差反向时更新 integral_。 */
+    const float next_integral = ClampSymmetric(integral_ + error * dt_s, integral_limit_);
+    const float raw = (kp_ * error) + (ki_ * next_integral) + (kd_ * derivative);
+    const bool saturated = ((raw >= output_limit_) && (error > 0.0f)) || ((raw <= -output_limit_) && (error < 0.0f));
+    if (!saturated)
+    {
+        integral_ = next_integral;
+    }
+
+    /* 实现：限制总输出并保存本次误差。改变：error_prev1_；返回 output。 */
     const float output = ClampSymmetric(raw, output_limit_);
 
     error_prev1_ = error;

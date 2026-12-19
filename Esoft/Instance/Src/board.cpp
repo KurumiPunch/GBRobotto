@@ -17,8 +17,8 @@
 /* 串口映射 */
 #define BOARD_UART_CMD (&huart1)
 #define BOARD_UART_IBUS (&huart3)
-#define BOARD_SERVO_UART (&huart2)
-#define BOARD_SERVO_ID 0U
+#define BOARD_SERVO_UART (&huart4)
+#define BOARD_SERVO_ID 1U
 
 /* TB6612 使能引脚 */
 #define BOARD_MOTOR_STBY_PORT GPIOE
@@ -78,13 +78,17 @@ Encoder g_encoder[kMotorCount]{
 };
 
 /**
- * @brief 启动串口接收、使能电机驱动并初始化 PWM 与编码器。
+ * @brief 启动串口接收、初始化舵机、使能电机驱动并初始化 PWM 与编码器。
  * @param cmd_queue 上位机命令串口 g_uart 的接收队列句柄。
  * @param ibus_queue ESP32 iBus 串口 g_ibus_uart 的接收队列句柄。
- * @note 改变：g_uart/g_ibus_uart 启动 DMA 接收；STBY 使能脚置高；4 路电机 Init；4 路编码器 Init。
+ * @note 改变：g_servo 扫描并把第一个舵机 ID 改为 1、使能扭矩；g_uart/g_ibus_uart 启动 DMA 接收；
+ *       STBY 使能脚置高；4 路电机 Init；4 路编码器 Init。
  */
 void Board_Init(osMessageQueueId_t cmd_queue, osMessageQueueId_t ibus_queue)
 {
+    /* 实现：扫描舵机总线并把第一个应答舵机的 ID 改为 1，然后使能扭矩。改变：舵机 ID/锁/扭矩寄存器与 g_servo.ID_ 状态。 */
+    //g_servo.SetID(0x01);
+    g_servo.Init();
     /* 实现：把两个接收队列绑定到 USART1 与 USART3 并启动 DMA 空闲接收。改变：两个 Uart 对象的队列指针与接收状态。 */
     g_uart.Init(cmd_queue);
     g_ibus_uart.Init(ibus_queue);

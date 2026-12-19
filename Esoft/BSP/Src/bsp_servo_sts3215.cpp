@@ -2,10 +2,10 @@
  * @file    bsp_servo_sts3215.cpp
  * @author  KurumiPunch
  * @brief   STS3215 总线舵机实现。
- * @provides 提供的接口：Servo 类的构造函数、Init()/SetAngle()/ReadAngle() 及私有寄存器/收发函数实现。
+ * @provides 提供的接口：Servo 类的构造函数、Init()/SetAngle()/ReadAngle()/SetID() 及私有寄存器/收发/PING 函数实现。
  * @boundary 职责边界：只负责 STS3215 协议组帧、校验、发送、接收和角度到位置的换算；不配置串口外设，不管理多个舵机 ID。
  * @deps    依赖关系：bsp_servo_sts3215.hpp。
- * @usage   使用方法：由 Servo 的使用者通过头文件接口调用；构造后先 Init()，之后按需调用 SetAngle()/ReadAngle()。
+ * @usage   使用方法：由 Servo 的使用者通过头文件接口调用；构造后先 Init()，之后按需调用 SetAngle()/ReadAngle()，调试时可调用 SetID() 修改 ID。
  *          使用前需确认对应串口为单线半双工、波特率与舵机一致并与舵机总线共地。
  */
 
@@ -18,6 +18,9 @@ constexpr uint8_t kInstructionWrite = 0x03U;
 constexpr uint8_t kTorqueEnableAddr = 0x28U;
 constexpr uint8_t kGoalPositionAddr = 0x2AU;
 constexpr uint8_t kPresentPositionAddr = 0x38U;
+constexpr uint8_t kInstructionPing = 0x01U;
+constexpr uint8_t kIdAddr = 0x05U;
+constexpr uint8_t kLockAddr = 0x37U;
 constexpr float kAngleMaxDeg = 360.0f;
 constexpr float kPositionMax = 4095.0f;
 constexpr uint32_t kTxTimeoutMs = 5U;
@@ -27,7 +30,7 @@ constexpr uint32_t kRxTimeoutMs = 10U;
 /**
  * @brief 构造舵机对象。
  * @param huart 舵机总线使用的 UART 句柄（需已配置为单线半双工）。
- * @param ID 舵机总线 ID，本机为 0。
+ * @param ID 当前舵机的总线 ID（板级由 BOARD_SERVO_ID 指定）。
  * @note 改变：保存串口句柄与舵机 ID，不发送数据。
  */
 Servo::Servo(UART_HandleTypeDef* huart, uint8_t ID)
@@ -263,4 +266,71 @@ void Servo::FlushRx(void)
     while (HAL_UART_Receive(huart_, &byte, 1U, 1U) == HAL_OK)
     {
     }
+}
+
+/**
+ * @brief 向当前 ID_ 发送 PING 帧并等待应答。
+ * @note 改变：清空接收残留字节并收发一帧；收到合法应答返回 true，失败返回 false。
+ */
+bool Servo::Ping(void)
+{
+    /* 实现：计算 PING 帧校验和并填充帧头和指令。改变：局部 sum 与 packet。 */
+    uint8_t sum = static_cast<uint8_t>(ID_ + 0x02U + kInstructionPing);
+    uint8_t packet[6] = {0xFFU, 0xFFU, ID_, 0x02U, kInstructionPing, static_cast<uint8_t>(~sum)};
+
+    /* 实现：清空接收残留、发送 PING 请求并等待应答。改变：串口收发状态与接收缓冲。 */
+    FlushRx();
+    if (!SendPacket(packet, 6U))
+    {
+        return false;
+    }
+
+    uint8_t dummy = 0U;
+    return ReceivePacket(&dummy, 0U);
+}
+
+/**
+ * @brief 扫描总线上的舵机，并把第一个应答舵机的 ID 改为 new_ID。
+ * @param new_ID 新舵机 ID，范围 0–253。
+ * @note 改变：用临时 Servo 对象从 0 扫到 253，写 EEPROM 解锁、ID 和上锁寄存器并更新 ID_；
+ *       未找到或写入失败时保持原 ID_ 不变并返回 false。
+ */
+bool Servo::SetID(uint8_t new_ID)
+{
+    /* 实现：拒绝保留的广播/无效 ID。改变：无，直接返回 false。 */
+    if (new_ID >= 254U)
+    {
+        return false;
+    }
+
+    /* 实现：用独立临时对象从 0 扫到 253，找到第一个在线舵机。改变：只修改局部 probe 的 ID_。 */
+    for (uint16_t candidate = 0U; candidate <= 253U; ++candidate)
+    {
+        Servo probe(huart_, static_cast<uint8_t>(candidate));
+        if (!probe.Ping())
+        {
+            continue;
+        }
+
+        /* 实现：解锁 EEPROM 并写入新 ID。改变：舵机锁寄存器与 ID 寄存器；失败时保持原 ID_。 */
+        const uint8_t unlock = 0U;
+        const uint8_t lock = 1U;
+        if (!probe.WriteRegister(kLockAddr, &unlock, 1U))
+        {
+            return false;
+        }
+        if (!probe.WriteRegister(kIdAddr, &new_ID, 1U))
+        {
+            (void)probe.WriteRegister(kLockAddr, &lock, 1U);
+            return false;
+        }
+
+        /* 实现：改用新 ID 并重新上锁。改变：当前对象的 ID_、舵机锁寄存器。 */
+        ID_ = new_ID;
+        (void)WriteRegister(kLockAddr, &lock, 1U);
+        return true;
+    }
+
+    /* 实现：扫描完没有舵机应答。改变：无，保持原 ID_ 不变。 */
+    return false;
 }

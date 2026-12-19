@@ -34,7 +34,7 @@ enum AppTask : uint8_t
 /* 调试时在 IDE 里修改这个值切换任务 */
 extern "C"
 {
-    volatile uint8_t g_task_select = kTask4MotorSpeed;
+    volatile uint8_t g_task_select = kTask1Ibus;
 }
 
 /* 当前正在运行的任务号，用于检测任务切换 */
@@ -83,8 +83,14 @@ void AppInit(void)
  */
 void AppLoop(void)
 {
+    /* 实现：检查所有串口的接收通道，必要时补挂 DMA 空闲接收。改变：可能重启 g_uarts 中某路的接收状态。 */
+    for (Uart* port : g_uarts)
+    {
+        port->Service();
+    }
+
     /* 实现：读取调试器当前选择的任务号。改变：只更新局部变量 task，不修改全局状态。 */
-    const uint8_t task = g_task_select;
+    uint8_t task = g_task_select;
     /* 实现：发现任务号变化时清空旧任务控制状态。改变：更新 s_active_task，并调用 ResetControlState。 */
     if (task != s_active_task)
     {

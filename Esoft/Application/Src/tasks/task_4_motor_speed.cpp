@@ -23,10 +23,61 @@ namespace
 PID s_pid(kMotorPidKp, kMotorPidKi, kMotorPidKd, kMotorPidOutputLimit, kMotorPidIntegralLimit);
 float s_target_rpm = 0.0f;
 uint32_t s_last_control_tick = 0U;
+constexpr uint16_t kCmdLineBytes = 16U;
+char s_cmd_line[kCmdLineBytes] = {};
+uint16_t s_cmd_line_len = 0U;
 
 /**
- * @brief 解析 g_uart 的 V 速度命令。
- * @note 改变：清空 g_uart 命令队列；更新 s_target_rpm 并限幅到 kMotorTargetRpmLimit。
+ * @brief 解析一段 V 速度命令。
+ * @param data 命令行首地址。
+ * @param length 命令行长度。
+ * @note 改变：更新 s_target_rpm 并限幅到 kMotorTargetRpmLimit；非法行不修改状态。
+ */
+void ProcessMotorCommand(const char* data, uint16_t length)
+{
+    /* 实现：过滤长度不足或不以 V 开头的命令。改变：不合法时仅丢弃当前命令。 */
+    if (length < 2U || data[0] != 'V')
+    {
+        return;
+    }
+
+    /* 实现：识别可选正负号。改变：局部位索引和 negative 标志。 */
+    uint16_t i = 1U;
+    bool negative = false;
+    if (data[i] == '+' || data[i] == '-')
+    {
+        negative = (data[i] == '-');
+        ++i;
+    }
+
+    /* 实现：解析十进制速度值。改变：局部 value 与 i。 */
+    int32_t value = 0;
+    while (i < length && data[i] >= '0' && data[i] <= '9')
+    {
+        value = (value * 10) + (data[i] - '0');
+        ++i;
+    }
+
+    /* 实现：按符号还原速度并限制到 ±kMotorTargetRpmLimit。改变：更新 s_target_rpm；目标为 0 时清 PID 历史，避免停车后残留积分。 */
+    float rpm = static_cast<float>(negative ? -value : value);
+    if (rpm > kMotorTargetRpmLimit)
+    {
+        rpm = kMotorTargetRpmLimit;
+    }
+    else if (rpm < -kMotorTargetRpmLimit)
+    {
+        rpm = -kMotorTargetRpmLimit;
+    }
+    s_target_rpm = rpm;
+    if (rpm == 0.0f)
+    {
+        s_pid.Reset();
+    }
+}
+
+/**
+ * @brief 从 g_uart 取帧并拼接 V 速度命令。
+ * @note 改变：清空 g_uart 命令队列；把收到的字节追加到 s_cmd_line；遇到换行、新的 V 前缀或一帧结束时尝试解析完整命令。
  */
 void HandleMotorCommandUart(void)
 {
@@ -34,40 +85,44 @@ void HandleMotorCommandUart(void)
     Uart::Frame frame{};
     while (g_uart.Receive(frame))
     {
-        /* 实现：过滤长度不足或不以 V 开头的命令。改变：不合法时仅丢弃当前帧。 */
-        if (frame.length < 2U || frame.data[0] != 'V')
+        /* 实现：逐字节拼接命令行，兼容终端逐字符发送。改变：s_cmd_line、s_cmd_line_len。 */
+        for (uint16_t i = 0U; i < frame.length; ++i)
         {
-            continue;
+            const char ch = static_cast<char>(frame.data[i]);
+            if (ch == '\r' || ch == '\n')
+            {
+                /* 实现：收到行结束符时解析整行命令并清空缓冲。改变：s_target_rpm 与 s_cmd_line_len。 */
+                if (s_cmd_line_len > 0U)
+                {
+                    ProcessMotorCommand(s_cmd_line, s_cmd_line_len);
+                    s_cmd_line_len = 0U;
+                }
+                continue;
+            }
+
+            /* 实现：连续发送多条命令且没有换行时，遇到新的 V 前缀先解析上一条。改变：s_target_rpm 与 s_cmd_line_len。 */
+            if ((ch == 'V') && (s_cmd_line_len > 0U))
+            {
+                ProcessMotorCommand(s_cmd_line, s_cmd_line_len);
+                s_cmd_line_len = 0U;
+            }
+
+            /* 实现：把普通字符存入命令行缓冲，超长时丢弃当前行。改变：s_cmd_line 与 s_cmd_line_len。 */
+            if (s_cmd_line_len < (kCmdLineBytes - 1U))
+            {
+                s_cmd_line[s_cmd_line_len++] = ch;
+            }
+            else
+            {
+                s_cmd_line_len = 0U;
+            }
         }
 
-        /* 实现：识别可选正负号。改变：局部位索引和 negative 标志。 */
-        uint16_t i = 1U;
-        bool negative = false;
-        if (frame.data[i] == '+' || frame.data[i] == '-')
+        /* 实现：一帧结束时即使没有换行也尝试解析当前缓冲，兼容按帧发送。改变：s_target_rpm（命令合法时）。 */
+        if (s_cmd_line_len > 0U)
         {
-            negative = (frame.data[i] == '-');
-            ++i;
+            ProcessMotorCommand(s_cmd_line, s_cmd_line_len);
         }
-
-        /* 实现：解析十进制速度值。改变：局部 value 与 i。 */
-        int32_t value = 0;
-        while (i < frame.length && frame.data[i] >= '0' && frame.data[i] <= '9')
-        {
-            value = (value * 10) + (frame.data[i] - '0');
-            ++i;
-        }
-
-        /* 实现：按符号还原速度并限制到 ±kMotorTargetRpmLimit。改变：更新 s_target_rpm。 */
-        float rpm = static_cast<float>(negative ? -value : value);
-        if (rpm > kMotorTargetRpmLimit)
-        {
-            rpm = kMotorTargetRpmLimit;
-        }
-        else if (rpm < -kMotorTargetRpmLimit)
-        {
-            rpm = -kMotorTargetRpmLimit;
-        }
-        s_target_rpm = rpm;
     }
 }
 
@@ -127,4 +182,5 @@ void Task4_MotorSpeedReset(void)
     s_pid.Reset();
     s_target_rpm = 0.0f;
     s_last_control_tick = osKernelGetTickCount();
+    s_cmd_line_len = 0U;
 }
