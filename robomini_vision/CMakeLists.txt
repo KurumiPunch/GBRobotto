@@ -13,6 +13,19 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 endif()
 
 find_package(ament_cmake REQUIRED)
-find_package(OpenCV REQUIRED COMPONENTS core)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc)
+
+# 核心算法库（不依赖 ROS，便于离线测试）
+add_library(robomini_vision_core STATIC
+  src/rune_detector.cpp
+)
+target_compile_features(robomini_vision_core PUBLIC cxx_std_17)
+target_include_directories(robomini_vision_core
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>
+    ${OpenCV_INCLUDE_DIRS}
+)
+target_link_libraries(robomini_vision_core PUBLIC ${OpenCV_LIBS})
 
 ament_package()
