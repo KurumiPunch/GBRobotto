@@ -1,0 +1,93 @@
+# Esoft
+---
+    前言: ESP32C3与XBOX手柄通信采用 ricardoquesada/Bluepad32 的开源方案
+## 传送门
+- [手柄通信](../esp32c3XBOX/README.md) 
+### 工程说明
+- Toolchain: CMake + ninja + gnu
+    - 我觉得keil不方便项目管理,而且搞什么都要用keil调配置有点不情愿(keil长得太难看了!)
+- RTOS:FreeRTOS
+    - flash和ram爆不了,用了没坏处,方便后期业务需求
+- Language: C++
+    - 我直接 C++ YES
+- Device:
+    - 主控:STM32F407VET6,手柄通信下位机:ESP32-C3 SuperMini
+    - 遥控:XBOX 无线手柄（Series X|S 型号 1914 队友的无料）,ESP32-C3 用 Bluepad32 做 BLE 主机,通过 iBus 接 F407 的 USART3 
+    - 通信:无线DAPLink
+    - 电机:JGB37-520（1:90，霍尔编码器）, TB6612FNG
+    - 舵机:STS3215（UART4 单线半双工）
+### 使用说明
+- 接线:
+    - 电机驱动:
+        - TB6612 STBY 接 PE0
+        - M1:PWMA=PE5/TIM9_CH1,AIN1=PD0,AIN2=PD1,编码器 A=PA0/B=PA1(TIM2)
+        - TB6612 的 VM 接电机 12V,VCC 接 3.3V,GND 与 F407 和电源共地;AO1/AO2接对应电机的两根线
+        - 编码器电源按电机规格接 3.3V 并共地,A/B 相接上面表里的定时器引脚
+        - 上电默认 STBY=0 待机,Board_Init() 里才拉高 PE0/PE1
+    - 串口:
+        - USART1:PA9 TX / PA10 RX,921600 8N1,DMA2_Stream2 RX(Normal) / DMA2_Stream7 TX(Normal),接电脑 USB-TTL（TX/RX 交叉，共地）
+        - USART3:PB11 RX,115200 8N1,DMA1_Stream1 RX(Normal),接 ESP32-C3 的 iBus TX（GPIO4），共地
+        - UART4:PC10 单线半双工,1 Mbps 8N1,接 STS3215 总线;舵机 12V 独立供电并共地;PC10 是开漏,建议 4.7k~10k 上拉到 3.3V
+        - 当前 BOARD_SERVO_ID 是 1,舵机实际 ID 要和它一致;board.cpp 里 g_servo.SetID(0x01) 现在是注释掉的,Board_Init() 只调了 g_servo.Init()
+- 实现业务功能的操作:
+    - 任务选择:
+        - g_task_select 定义在 Application/Src/app_main.cpp,默认 1
+        - 1=iBus 解包打印,3=舵机角度控制,4=M1 电机速度控制,5=手柄遥控小车
+        - 调试时可以在 IDE 里改 g_task_select,或者直接改源码默认值重新编译
+        - 题2 的串口调试已经合并到各任务里了,没有单独任务号;题6 是 Git 管理
+    - 题1:iBus 解包
+        - 设 g_task_select=1,USART1 用 921600 打开串口
+        - 每隔约 200ms 打印 `iBUS #帧数: 14个通道值`,中位约 1500,范围约 1000~2000
+    - 题3:舵机角度控制
+        - 通过 USART1 发 `A<角度>`,例如 A90、A180、A360,范围 0~360,超范围会限幅
+        - 舵机初始化后先回 180°,之后每 20ms 读一次实际位置
+        - VOFA 两通道:通道0 目标角度,通道1 实际角度
+    - 题4:M1 电机速度控制
+        - 通过 USART1 发 `V<rpm>`,例如 V30、V-30、V0
+        - 目标限幅 ±100rpm,V0 会清 PID 并停车
+        - 每 10ms 跑一次编码器测速和 PID
+        - VOFA 两通道:通道0 目标转速,通道1 实际转速
+        - 当前只闭环 M1
+    - 题5:手柄遥控小车
+        - CH0 右摇杆 X -> 舵机角度:1000→0°,1500→180°,2000→360°
+        - CH1 左摇杆 Y -> M1 目标转速:1000→-60rpm,1500→0,2000→+60rpm
+        - CH6 START 按住才使能,阈值 1600;死区 ±30;200ms 没收到有效帧就停电机,舵机保持当前角度
+        - VOFA 两通道:通道0 电机实际转速,通道1 舵机实际角度
+        - 设 g_task_select=5,先按住 START 再动摇杆
+- 上位机通信:
+    - USART1 是唯一上位机/调试口,921600 8N1
+    - PC 发给 F407 的是文本命令:题3 `A<角度>`,题4 `V<rpm>`
+    - 题1 用文本日志输出(1M 8N1);题3/4/5 发 VOFA JustFloat 二进制帧,2 通道 float 小端 + `00 00 80 7F` 帧尾
+    - 看波形用 VOFA+ 的 JustFloat;看文本日志用RawData
+### 项目结构
+- BSP : 放板级支持包(串口、电机、编码器、舵机驱动,只认 HAL)
+- Instance : 绑定引脚,创建外设实例,Board_Init 和串口回调分发;硬件映射宏在 board.cpp 顶部;board_config.hpp 放电机数量、串口数量和编码器标定
+- Algorithm : iBus 解码和 PID,纯算法,不碰硬件
+- Tool : Logger 日志和 VOFA 发送
+- Application : app_main.cpp 任务分发,app_config.hpp 应用参数,tasks/ 放各题业务
+- Core : CubeMX 生成的代码
+### 开发手册
+- 职责/功能:
+    - BSP:单外设驱动
+    - Instance:唯一放具体引脚、句柄、定时器的地方
+    - Algorithm:协议和数学
+    - Tool:调试输出
+    - Application:命令解析和控制流程
+- 约束:
+    - 引脚和外设句柄只写在 Instance/Src/board.cpp 的 BOARD_* 宏里,改板只改宏
+    - BSP 和 Algorithm 不依赖 Application;Algorithm 不 include 硬件头
+    - Core 里只改 USER CODE 段,.ioc 只在 CubeMX 里手动改
+    - AppLoop 固定 10ms,任务里不要长时间阻塞
+    - 任务切换会调 ResetControlState(),停 M1 并复位各任务状态
+    - 不提交 build/ 等产物;提交前跑 clang-format,保证 0 warning
+- 配置:
+    - 引脚、定时器、串口句柄 -> Instance/Src/board.cpp 顶部宏
+    - 电机数量、串口数量、编码器 3960、低通 0.3 -> Instance/Inc/board_config.hpp
+    - 控制周期 10ms、队列 8、M1 限速 ±100rpm、PID Kp=10 Ki=15 Kd=0、输出 ±600、积分 ±50 -> Application/Inc/app_config.hpp
+    - 舵机 0~360°、初始 180°、回读 20ms;题5 通道 1000/1500/2000、死区 30、使能 1600、±60rpm、断链 200ms -> Application/Inc/app_config.hpp
+    - 任务默认值 -> Application/Src/app_main.cpp
+    - CubeMX 外设、波特率、DMA、NVIC -> Esoft.ioc
+- 风格:
+    - 文件 snake_case,BSP 加 bsp_ 前缀;类和函数 PascalCase;变量 snake_case;成员尾下划线;常量 k 前缀 constexpr;全局 g_;文件内 static s_;include guard __XXX_HPP
+    - 每个文件头写 @file/@brief/@provides/@boundary/@deps/@usage;函数写 @param/@return/@note 改变;函数内部按分区写"实现/改变"
+    - 单位写进名字,例如 _ms、_deg、_rpm、_s
