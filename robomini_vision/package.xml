@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>robomini_vision</name>
+  <version>0.1.0</version>
+  <description>
+    ROBOMINI Gazebo 仿真平台的 OpenCV C++ 能量机关视觉包：
+    待激活/已激活灯效识别、PnP 位姿解算、弹道云台瞄准，
+    以及基于 ROS 2 的实时标注画面显示。
+  </description>
+  <maintainer email="robomini@example.com">ROBOMINI 视觉组</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
