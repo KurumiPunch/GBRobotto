@@ -1,0 +1,61 @@
+aim_node:
+  ros__parameters:
+    use_sim_time: true
+    side: "blue"
+
+    # 来自 robomini_sim 的话题。
+    image_topic: "/camera/image_raw"
+    camera_info_topic: "/camera/camera_info"
+    gimbal_feedback_topic: "/gimbal_to_vision"
+    gimbal_command_topic: "/vision_to_gimbal"
+    annotated_topic: "/aim/annotated"
+
+    # 行为开关。launch/aim.launch.py 会覆盖这些值。
+    show_window: true
+    control_enabled: true
+    fire_enabled: true
+    use_imu_orientation: true
+    pnp_enabled: true
+    feedforward_enabled: true
+
+    # 标注图发布。
+    annotated_publish_rate_hz: 10.0
+
+    # 时序与控制。
+    control_rate_hz: 100.0
+    max_aim_age_sec: 0.25
+    search_delay_sec: 0.35
+    gimbal_feedback_timeout_sec: 0.25
+    latency_compensation_sec: 0.02
+    fire_tolerance_deg: 0.5
+    fire_arm_delay_sec: 0.08
+    fire_cooldown_sec: 0.36
+    max_feedforward_rate_rad_s: 1.5
+    default_bullet_speed: 12.0
+
+    # PnP 图案使用的几何（四根灯条中心构成半径 47.5 mm 的正方形，
+    # 中心为靶板中心）。
+    pnp_square_radius: 0.0475
+
+    # 相机内参兜底，仅在 /camera/camera_info 到达前使用。
+    fallback_image_width: 1280
+    fallback_image_height: 720
+    fallback_hfov_deg: 60.0
+
+    # HSV / 灯条检测。
+    # hue_ranges 留空时：蓝方取 95..135，红方取 0..10;168..179。
+    # 自定义值可写成 "92,138" 或 "0,12;168,179"。
+    hue_ranges: ""
+    sat_min: 100
+    sat_max: 255
+    val_min: 130
+    val_max: 255
+    min_bar_area: 35.0
+    max_bar_area: 3500.0
+    min_bar_aspect: 1.25
+    max_bar_aspect: 6.0
+    min_bar_fill: 0.40
+    cluster_eps_factor: 3.6
+    min_cluster_eps_px: 14.0
+    max_cluster_eps_px: 90.0
+    max_bar_axis_error_deg: 40.0
