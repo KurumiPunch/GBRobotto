@@ -19,6 +19,7 @@ find_package(OpenCV REQUIRED COMPONENTS core imgproc calib3d)
 add_library(robomini_vision_core STATIC
   src/rune_detector.cpp
   src/pose_solver.cpp
+  src/hub_tracker.cpp
 )
 target_compile_features(robomini_vision_core PUBLIC cxx_std_17)
 target_include_directories(robomini_vision_core
